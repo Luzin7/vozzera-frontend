@@ -228,8 +228,8 @@ export function useSocket({
   );
 
   const sendMessage = useCallback(
-    (roomId: string, content: string, replyToMessageId?: string) => {
-      rawSend(inboundFrame("message", roomId, content, replyToMessageId));
+    (roomId: string, content: string, replyToMessageId?: string, attachmentIds?: string[]) => {
+      rawSend(inboundFrame("message", roomId, content, replyToMessageId, attachmentIds));
     },
     [rawSend],
   );

@@ -28,7 +28,21 @@ describe("fromHistory", () => {
       createdAt: "2026-08-13T00:00:00Z",
       updatedAt: "",
       replyTo: null,
+      attachments: [],
     });
+  });
+
+  it("maps image attachments", () => {
+    const attachments = [
+      {
+        id: "a1",
+        content_type: "image/png",
+        size_bytes: 42,
+        url: "https://example.com/i",
+        url_expires_at: "2026-12-02T00:00:00Z",
+      },
+    ];
+    expect(fromHistory({ ...history, attachments }, "r1").attachments).toEqual(attachments);
   });
 
   it("maps reply_to into replyTo", () => {
@@ -58,6 +72,7 @@ describe("fromEvent", () => {
       createdAt: "2026-08-13T00:00:00Z",
       updatedAt: "",
       replyTo: null,
+      attachments: [],
     });
   });
 

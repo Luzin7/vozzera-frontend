@@ -183,9 +183,9 @@ function Index() {
   );
 
   const handleSendMessage = useCallback(
-    (content: string) => {
+    (content: string, attachmentIds?: string[]) => {
       if (!activeRoom) return;
-      sendMessage(activeRoom.id, content, replyingTo?.id);
+      sendMessage(activeRoom.id, content, replyingTo?.id, attachmentIds);
       setReplyingTo(null);
     },
     [activeRoom, sendMessage, replyingTo],
@@ -465,9 +465,9 @@ function Index() {
     visibleVoiceRoom !== null && loadingHistory && voiceChatMessages.length === 0;
 
   const handleSendVoiceMessage = useCallback(
-    (content: string) => {
+    (content: string, attachmentIds?: string[]) => {
       if (!visibleVoiceRoom) return;
-      sendMessage(visibleVoiceRoom.id, content);
+      sendMessage(visibleVoiceRoom.id, content, undefined, attachmentIds);
     },
     [visibleVoiceRoom, sendMessage],
   );
@@ -822,6 +822,7 @@ function Index() {
               drafts={drafts}
               disabled={socketStatus !== "open"}
               replyingTo={replyingTo}
+              messages={activeMessages}
               onSend={handleSendMessage}
               onCancelReply={handleCancelReply}
               onTypingChange={setTyping}
