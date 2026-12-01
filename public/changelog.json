@@ -16,7 +16,14 @@
     }
   ],
   "next": {
-    "items": []
+    "items": [
+      {
+        "title": "feat(chat): adicionar envio de imagens",
+        "kind": "feat",
+        "pr": 216,
+        "summary": ""
+      }
+    ]
   },
   "releases": [
     {
