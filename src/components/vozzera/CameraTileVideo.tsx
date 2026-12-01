@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 
-import { isMirroredPreview } from "@/lib/vozzera/camera";
+import { cameraVideoTriggerId, isMirroredPreview } from "@/lib/vozzera/camera";
 import type { CameraState } from "@/lib/vozzera/camera-store";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +59,7 @@ export const CameraTileVideo = memo(function CameraTileVideo({
 
   return (
     <button
+      id={cameraVideoTriggerId(identity)}
       type="button"
       className={cn(
         "absolute inset-0 z-10 cursor-zoom-in overflow-hidden rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
