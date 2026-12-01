@@ -1,6 +1,7 @@
 export type CameraErrorKind = "denied" | "no-device" | "busy" | "unsupported" | "publish-failed";
 
-export const CAMERA_UNSUPPORTED_TEXT = "Seu navegador não oferece suporte ao uso da câmera.";
+export const CAMERA_UNSUPPORTED_TEXT =
+  "Seu navegador não permite usar a câmera aqui. Você continua na chamada só com áudio.";
 export const CAMERA_SWITCH_TEXT = "Trocar câmera";
 
 export class CameraDeviceSwitchFailedError extends Error {
