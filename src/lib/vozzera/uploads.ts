@@ -103,11 +103,20 @@ function pngDimensions(data: Uint8Array): Dimensions | null {
     data[1] !== 80 ||
     data[2] !== 78 ||
     data[3] !== 71 ||
-    String.fromCharCode(...data.slice(12, 16)) !== "IHDR"
+    String.fromCodePoint(...data.slice(12, 16)) !== "IHDR"
   )
     return null;
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+function isJpegSizeMarker(marker: number): boolean {
+  return (
+    (marker >= 0xc0 && marker <= 0xc3) ||
+    (marker >= 0xc5 && marker <= 0xc7) ||
+    (marker >= 0xc9 && marker <= 0xcb) ||
+    (marker >= 0xcd && marker <= 0xcf)
+  );
 }
 
 function jpegDimensions(data: Uint8Array): Dimensions | null {
@@ -122,12 +131,7 @@ function jpegDimensions(data: Uint8Array): Dimensions | null {
     if (offset + 2 > data.length) return null;
     const length = (data[offset]! << 8) | data[offset + 1]!;
     if (length < 2 || offset + length > data.length) return null;
-    if (
-      (marker >= 0xc0 && marker <= 0xc3) ||
-      (marker >= 0xc5 && marker <= 0xc7) ||
-      (marker >= 0xc9 && marker <= 0xcb) ||
-      (marker >= 0xcd && marker <= 0xcf)
-    ) {
+    if (isJpegSizeMarker(marker)) {
       if (length < 7) return null;
       return {
         height: (data[offset + 3]! << 8) | data[offset + 4]!,
@@ -142,11 +146,11 @@ function jpegDimensions(data: Uint8Array): Dimensions | null {
 function webpDimensions(data: Uint8Array): Dimensions | null {
   if (
     data.length < 30 ||
-    String.fromCharCode(...data.slice(0, 4)) !== "RIFF" ||
-    String.fromCharCode(...data.slice(8, 12)) !== "WEBP"
+    String.fromCodePoint(...data.slice(0, 4)) !== "RIFF" ||
+    String.fromCodePoint(...data.slice(8, 12)) !== "WEBP"
   )
     return null;
-  const type = String.fromCharCode(...data.slice(12, 16));
+  const type = String.fromCodePoint(...data.slice(12, 16));
   if (type === "VP8X")
     return {
       width: 1 + data[24]! + (data[25]! << 8) + (data[26]! << 16),

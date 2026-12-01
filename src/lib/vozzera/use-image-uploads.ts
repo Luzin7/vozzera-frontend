@@ -40,12 +40,11 @@ export function useImageUploads() {
       ...prev,
       ...queue.map(({ file, key }) => ({ key, name: file.name || "Imagem colada", progress: 0 })),
     ]);
-    for (const { file, key, controller } of queue) {
-      if (!activeRef.current) return;
-      if (controller.signal.aborted) continue;
+    const process = async ({ file, key, controller }: (typeof queue)[number]) => {
+      if (!activeRef.current || controller.signal.aborted) return;
       try {
         const blob = await prepareImage(file);
-        if (controller.signal.aborted || !activeRef.current) continue;
+        if (controller.signal.aborted || !activeRef.current) return;
         const attachment = await uploadImage(
           blob,
           (progress) =>
@@ -75,7 +74,8 @@ export function useImageUploads() {
       } finally {
         controllersRef.current.delete(key);
       }
-    }
+    };
+    await queue.reduce((previous, item) => previous.then(() => process(item)), Promise.resolve());
   };
   const removeImage = (key: string) => {
     const attachment = uploads.find((item) => item.key === key)?.attachment;

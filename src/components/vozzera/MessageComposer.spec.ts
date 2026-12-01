@@ -133,6 +133,7 @@ describe("MessageComposer image confirmation", () => {
     });
     expect(view.getByRole("button", { name: "Remover second.png" })).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Remover second.png" }));
+    await waitFor(() => expect(prepareImage).toHaveBeenCalledTimes(1));
     finishFirst(new Blob(["first"]));
     await waitFor(() =>
       expect(view.getByRole("button", { name: "Enviar" }).hasAttribute("disabled")).toBe(false),

@@ -127,15 +127,9 @@ export const MessageComposer = memo(function MessageComposer({
         </div>
       )}
       {pendingIds && (
-        <p role="status" className="mb-2 text-xs text-muted-foreground">
-          Enviando mensagem…
-        </p>
+        <output className="mb-2 block text-xs text-muted-foreground">Enviando mensagem…</output>
       )}
-      {sendError && (
-        <p role="status" className="mb-2 text-xs text-destructive">
-          {sendError}
-        </p>
-      )}
+      {sendError && <output className="mb-2 block text-xs text-destructive">{sendError}</output>}
       {uploads.length > 0 && (
         <div className="mb-2 flex gap-2 overflow-x-auto" aria-label="Imagens anexadas">
           {uploads.map((item) => (
