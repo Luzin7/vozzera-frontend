@@ -258,6 +258,20 @@ O frontend solicita áudio estéreo ao LiveKit sem processamento de voz. A publi
 - `online` é o número de usuários atualmente conectados ao WebSocket; `offline` é a diferença entre `total` e `online`; `total` é o total de contas registradas.
 - `online_users` e `offline_users` são listas opcionais (omitempty) de usuários conectados/desconectados.
 
+### `POST /api/uploads`
+
+Requer sessão. Recebe `multipart/form-data` com o campo `file` (PNG, JPEG ou WebP); o arquivo enviado pode ter até 8 MiB e 12 megapixels. Responde `201` com `{ id, content_type, size_bytes, url, url_expires_at }`. Respostas `413`, `415`, `429` e `503` indicam, respectivamente, limite/cota, formato inválido, excesso de requisições e serviço desabilitado. O cliente reencoda antes do envio.
+
+### `DELETE /api/uploads/{id}`
+
+Requer sessão e remove um anexo próprio ainda não vinculado. Responde `204`; anexo inexistente, de outra pessoa ou já vinculado responde `404`.
+
+### `GET /api/attachments/{id}/url`
+
+Requer sessão e acesso à sala da mensagem. Responde `{ url, url_expires_at }`; anexo inexistente ou sem acesso responde `404`. URLs de leitura expiram e devem ser renovadas quando deixarem de carregar.
+
+O histórico das mensagens inclui `attachments`, uma lista dos mesmos objetos de anexo.
+
 ## WebSocket
 
 Endpoint autenticado `GET /api/ws`, na mesma base da API (http→ws, https→wss).
@@ -293,6 +307,8 @@ O front rejeita frames sem `v: 1`, tipos desconhecidos e payloads incompatíveis
 
 **Heartbeat**: o front envia `{"type":"ping"}` a cada 25 s e reinicia um watchdog de 120 s a cada frame recebido; se nenhum `{"type":"pong"}` chegar dentro da janela, fecha a conexão e reconecta com backoff. Esse contrato exige o heartbeat do backend `vozzera` (`internal/chat`, `CmdPing`/`EventPong`) **implantado antes** deste front; sem ele, o watchdog derruba e reconecta a conexão a cada 2 minutos.
 
+A mensagem inbound pode incluir `attachment_ids` (até 10 IDs únicos pertencentes ao remetente). O texto pode ficar vazio quando houver anexo. O envio e o vínculo dos anexos ocorrem na mesma transação.
+
 ### Outbound (server → front)
 
 Os eventos de uma sala usam o tópico `room:<uuid>`. A lista de salas usa `app:rooms:members` (quem não é staff) e `app:rooms:staff` (mod/admin), assinados pelo servidor na conexão. Sala `staff_only` nunca é anunciada em `app:rooms:members`: quando vira restrita, quem não é staff recebe `room.deleted`. O `topic` do envelope de `room.deleted` é sempre `room:<uuid>`, mesmo quando entregue pela lista.
@@ -304,6 +320,8 @@ Eventos de mensagem:
 { "v": 1, "type": "message.updated", "topic": "room:<uuid>", "ts": "string", "data": { "content_id": "uuid", "room_id": "uuid", "user_id": "uuid", "content": "string" } }
 { "v": 1, "type": "message.deleted", "topic": "room:<uuid>", "ts": "string", "data": { "content_id": "uuid", "room_id": "uuid", "user_id": "uuid", "is_mod": true } }
 ```
+
+`message.created` também carrega `attachments` com ID, tipo, tamanho, URL e expiração; é uma lista vazia para mensagens sem imagens.
 
 `message.created` carrega `reactions` como um campo novo e aditivo: é sempre um array (nunca `null`), ordenado pelo `created_at` da primeira reação de cada emoji, e um cliente antigo que o ignore continua funcionando. Nenhuma UI consome `reactions` ainda.
 

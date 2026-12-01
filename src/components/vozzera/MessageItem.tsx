@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { MessageImage } from "@/components/vozzera/MessageImage";
 import { Markdown } from "@/components/vozzera/Markdown";
 import { replyPreviewText } from "@/lib/vozzera/reply-preview";
 
@@ -332,6 +333,13 @@ export const MessageItem = memo(function MessageItem({
               className={`relative text-sm leading-relaxed text-foreground/90 ${hasActions ? "pr-12 md:pr-0" : ""}`}
             >
               <Markdown content={message.content} onRoomClick={onRoomClick} />
+              {message.attachments && message.attachments.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {message.attachments.map((attachment) => (
+                    <MessageImage key={attachment.id} attachment={attachment} />
+                  ))}
+                </div>
+              )}
               {grouped && <EditedLabel message={message} />}
               {hasActions && (
                 <MessageActions

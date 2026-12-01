@@ -20,7 +20,7 @@ type Props = {
   canModerateMessages: boolean;
   disabled: boolean;
   onDelete: (message: ChatMessage) => void;
-  onSend: (content: string) => void;
+  onSend: (content: string, attachmentIds?: string[]) => void;
   onTypingChange: (typing: boolean) => void;
   onClose: () => void;
   historyFailed: boolean;
@@ -96,6 +96,7 @@ export const VoiceChatDock = memo(function VoiceChatDock({
         drafts={drafts}
         roomName={roomName}
         disabled={disabled}
+        messages={messages}
         onSend={onSend}
         onTypingChange={onTypingChange}
         onEditLast={onEditLast}

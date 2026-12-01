@@ -16,10 +16,12 @@ export function inboundFrame(
   roomId: string,
   content?: string,
   replyToMessageId?: string,
+  attachmentIds?: string[],
 ): InboundEvent {
   const data: InboundEvent["data"] = { room_id: roomId };
   if (content !== undefined) data.content = content;
   if (replyToMessageId) data.reply_to_message_id = replyToMessageId;
+  if (attachmentIds?.length) data.attachment_ids = attachmentIds;
 
   return {
     v: 1,
@@ -104,6 +106,17 @@ const messageCreatedData = z.object({
   content: z.string(),
   created_at: timestamp,
   reply_to: replyPreview.nullable().default(null),
+  attachments: z
+    .array(
+      z.object({
+        id: uuid,
+        content_type: z.string(),
+        size_bytes: z.number(),
+        url: z.string().url(),
+        url_expires_at: timestamp,
+      }),
+    )
+    .default([]),
 });
 
 const messageUpdatedData = z.object({
