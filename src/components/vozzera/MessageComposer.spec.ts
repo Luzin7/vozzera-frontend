@@ -27,6 +27,29 @@ vi.mock("@/lib/vozzera/uploads", () => ({
   ImageUploadError: class extends Error {},
 }));
 
+function renderImageBatch() {
+  const view = render(
+    createElement(MessageComposer, {
+      roomId: "room",
+      roomName: "geral",
+      drafts: createDraftStore(),
+      disabled: false,
+      onSend: vi.fn(),
+      onTypingChange: vi.fn(),
+    }),
+  );
+  const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+  fireEvent.change(input, {
+    target: {
+      files: [
+        new File(["first"], "first.png", { type: "image/png" }),
+        new File(["second"], "second.png", { type: "image/png" }),
+      ],
+    },
+  });
+  return view;
+}
+
 describe("MessageComposer image confirmation", () => {
   it("keeps the image until the message is observed", async () => {
     const onSend = vi.fn();
@@ -78,25 +101,7 @@ describe("MessageComposer image confirmation", () => {
             finishSecond = resolve;
           }),
       );
-    const view = render(
-      createElement(MessageComposer, {
-        roomId: "room",
-        roomName: "geral",
-        drafts: createDraftStore(),
-        disabled: false,
-        onSend: vi.fn(),
-        onTypingChange: vi.fn(),
-      }),
-    );
-    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: {
-        files: [
-          new File(["first"], "first.png", { type: "image/png" }),
-          new File(["second"], "second.png", { type: "image/png" }),
-        ],
-      },
-    });
+    const view = renderImageBatch();
     await waitFor(() => expect(prepareImage).toHaveBeenCalledTimes(2));
     expect(view.getByRole("button", { name: "Enviar" }).hasAttribute("disabled")).toBe(true);
     finishSecond(new Blob(["second"]));
@@ -112,25 +117,7 @@ describe("MessageComposer image confirmation", () => {
           finishFirst = resolve;
         }),
     );
-    const view = render(
-      createElement(MessageComposer, {
-        roomId: "room",
-        roomName: "geral",
-        drafts: createDraftStore(),
-        disabled: false,
-        onSend: vi.fn(),
-        onTypingChange: vi.fn(),
-      }),
-    );
-    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: {
-        files: [
-          new File(["first"], "first.png", { type: "image/png" }),
-          new File(["second"], "second.png", { type: "image/png" }),
-        ],
-      },
-    });
+    const view = renderImageBatch();
     expect(view.getByRole("button", { name: "Remover second.png" })).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Remover second.png" }));
     await waitFor(() => expect(prepareImage).toHaveBeenCalledTimes(1));

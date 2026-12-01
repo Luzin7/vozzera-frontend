@@ -128,6 +128,10 @@ function jpegMarker(data: Uint8Array, start: number): { marker: number; offset: 
   return { marker, offset: offset + 1 };
 }
 
+function isJpegStandaloneMarker(marker: number): boolean {
+  return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7);
+}
+
 function jpegDimensions(data: Uint8Array): Dimensions | null {
   if (data.length < 4 || data[0] !== 255 || data[1] !== 216) return null;
   let offset = 2;
@@ -136,7 +140,7 @@ function jpegDimensions(data: Uint8Array): Dimensions | null {
     if (!entry) return null;
     const { marker } = entry;
     offset = entry.offset;
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (isJpegStandaloneMarker(marker)) continue;
     if (offset + 2 > data.length) return null;
     const length = (data[offset]! << 8) | data[offset + 1]!;
     if (length < 2 || offset + length > data.length) return null;
