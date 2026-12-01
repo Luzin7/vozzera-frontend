@@ -10,6 +10,7 @@ import {
   Plus,
   Settings,
   Settings2,
+  Video,
   Volume2,
   VolumeX,
   HeadphoneOff,
@@ -420,7 +421,7 @@ export const RoomSidebar = memo(function RoomSidebar({
 
                 {isConnected && voiceStatus === "connected" && voiceParticipants.length > 0 && (
                   <ul className="mb-1 ml-8 mt-1.5 space-y-2">
-                    {voiceParticipants.map(({ identity, name, isLocal }) => {
+                    {voiceParticipants.map(({ identity, name, isLocal, cameraOn }) => {
                       const isMuted = isParticipantMuted({
                         identity,
                         isLocal,
@@ -459,6 +460,16 @@ export const RoomSidebar = memo(function RoomSidebar({
                             />
                           )}
                           {isStreaming && <MonitorUp className="h-3 w-3 shrink-0 text-primary" />}
+                          {cameraOn && (
+                            <Video
+                              aria-label={
+                                isLocal
+                                  ? "Sua câmera está ligada"
+                                  : `${name} está com a câmera ligada`
+                              }
+                              className="h-3 w-3 shrink-0 text-primary"
+                            />
+                          )}
                           {isLocallyInaudible && (
                             <span className="inline-flex shrink-0" title="Silenciado para você">
                               <VolumeX
