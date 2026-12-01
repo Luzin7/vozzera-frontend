@@ -8,6 +8,7 @@ import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 import { nextStageSelection } from "@/lib/vozzera/camera";
 import { CAMERA_SWITCH_TEXT } from "@/lib/vozzera/camera-errors";
 import { useCameraState } from "@/lib/vozzera/camera-store";
+import { useSpeakingIdentities } from "@/lib/vozzera/speaking-store";
 
 type StageParticipant = {
   identity: string;
@@ -158,6 +159,14 @@ export function CameraStage({
     nextStageSelection({ identity: null, cameraOn: false }, null, participants),
   );
   const previousSelectionRef = useRef({ identity: selectedIdentity, cameraOn: false });
+  const pinnedIdentityRef = useRef<string | null>(null);
+  const speakingIdentities = useSpeakingIdentities();
+  const speakingIdentity =
+    participants.find(
+      (participant) => !participant.isLocal && speakingIdentities.has(participant.identity),
+    )?.identity ??
+    participants.find((participant) => speakingIdentities.has(participant.identity))?.identity ??
+    null;
   const selected =
     participants.find((participant) => participant.identity === selectedIdentity) ??
     participants[0];
@@ -167,14 +176,19 @@ export function CameraStage({
       previousSelectionRef.current,
       selectedIdentity,
       participants,
+      {
+        pinned: pinnedIdentityRef.current === selectedIdentity,
+        speakingIdentity,
+      },
     );
     previousSelectionRef.current = {
       identity: selectedIdentity,
       cameraOn: selected?.cameraOn ?? false,
     };
     if (nextIdentity === selectedIdentity) return;
+    pinnedIdentityRef.current = null;
     setSelectedIdentity(nextIdentity);
-  }, [participants, selected, selectedIdentity]);
+  }, [participants, selected, selectedIdentity, speakingIdentity]);
 
   if (!selected) return null;
 
@@ -224,7 +238,10 @@ export function CameraStage({
               key={participant.identity}
               participant={participant}
               selected={participant.identity === selected.identity}
-              onSelect={() => setSelectedIdentity(participant.identity)}
+              onSelect={() => {
+                pinnedIdentityRef.current = participant.identity;
+                setSelectedIdentity(participant.identity);
+              }}
               actions={menuActions}
             />
           ))}
