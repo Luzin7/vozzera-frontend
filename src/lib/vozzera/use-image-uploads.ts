@@ -28,6 +28,9 @@ export function useImageUploads() {
       controllers.clear();
     };
   }, []);
+  const updateProgress = (key: string, progress: number) => {
+    setUploads((prev) => prev.map((item) => (item.key === key ? { ...item, progress } : item)));
+  };
   const addImages = async (files: File[]) => {
     const available = Math.max(0, 10 - uploads.length);
     const queue = files.slice(0, available).map((file) => {
@@ -47,10 +50,7 @@ export function useImageUploads() {
         if (controller.signal.aborted || !activeRef.current) return;
         const attachment = await uploadImage(
           blob,
-          (progress) =>
-            setUploads((prev) =>
-              prev.map((item) => (item.key === key ? { ...item, progress } : item)),
-            ),
+          (progress) => updateProgress(key, progress),
           controller.signal,
         );
         setUploads((prev) =>

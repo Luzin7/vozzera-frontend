@@ -119,14 +119,23 @@ function isJpegSizeMarker(marker: number): boolean {
   );
 }
 
+function jpegMarker(data: Uint8Array, start: number): { marker: number; offset: number } | null {
+  if (data[start] !== 255) return null;
+  let offset = start;
+  while (data[offset] === 255) offset++;
+  const marker = data[offset];
+  if (marker === undefined || marker === 0xda || marker === 0xd9) return null;
+  return { marker, offset: offset + 1 };
+}
+
 function jpegDimensions(data: Uint8Array): Dimensions | null {
   if (data.length < 4 || data[0] !== 255 || data[1] !== 216) return null;
   let offset = 2;
   while (offset + 8 < data.length) {
-    if (data[offset] !== 255) return null;
-    while (data[offset] === 255) offset++;
-    const marker = data[offset++];
-    if (marker === undefined || marker === 0xda || marker === 0xd9) return null;
+    const entry = jpegMarker(data, offset);
+    if (!entry) return null;
+    const { marker } = entry;
+    offset = entry.offset;
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
     if (offset + 2 > data.length) return null;
     const length = (data[offset]! << 8) | data[offset + 1]!;
