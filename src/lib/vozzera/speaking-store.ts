@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 type Listener = () => void;
 
 let speakingIdentities: ReadonlySet<string> = new Set();
+const EMPTY_SPEAKING_IDENTITIES: ReadonlySet<string> = new Set();
 const speakingListeners = new Set<Listener>();
 
 let micLevelDb = -Infinity;
@@ -41,6 +42,14 @@ export function useIsSpeaking(identity: string): boolean {
     subscribeSpeaking,
     () => speakingIdentities.has(identity),
     () => false,
+  );
+}
+
+export function useSpeakingIdentities(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    subscribeSpeaking,
+    () => speakingIdentities,
+    () => EMPTY_SPEAKING_IDENTITIES,
   );
 }
 
