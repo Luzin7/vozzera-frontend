@@ -138,6 +138,24 @@ describe("nextStageSelection", () => {
       nextStageSelection({ identity: "ana", cameraOn: true }, "ana", [stageParticipants[0]!]),
     ).toBe("self");
   });
+
+  it("follows the active speaker while nobody is pinned", () => {
+    expect(
+      nextStageSelection({ identity: "self", cameraOn: false }, "self", stageParticipants, {
+        pinned: false,
+        speakingIdentity: "bia",
+      }),
+    ).toBe("bia");
+  });
+
+  it("keeps the participant explicitly pinned by the user", () => {
+    expect(
+      nextStageSelection({ identity: "self", cameraOn: false }, "self", stageParticipants, {
+        pinned: true,
+        speakingIdentity: "ana",
+      }),
+    ).toBe("self");
+  });
 });
 
 describe("camera presentation", () => {
