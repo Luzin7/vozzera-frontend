@@ -31,6 +31,13 @@ export type CameraStageSelection = {
 
 export type CameraFacingMode = "user" | "environment";
 
+export type CameraCaptureContext = {
+  targetOn: boolean;
+  revision: number;
+  currentRevision: number;
+  roomMatches: boolean;
+};
+
 export type CameraDevice = {
   deviceId: string;
   label: string;
@@ -54,6 +61,22 @@ export function nextCameraDeviceId(
   if (devices.length < 2) return null;
   const activeIndex = devices.findIndex((device) => device.deviceId === activeDeviceId);
   return devices[(activeIndex + 1) % devices.length]?.deviceId ?? null;
+}
+
+export function nextCameraFacingMode(facingMode: CameraFacingMode): CameraFacingMode {
+  return facingMode === "user" ? "environment" : "user";
+}
+
+export function cameraCaptureIsCurrent(context: CameraCaptureContext): boolean {
+  return context.targetOn && context.revision === context.currentRevision && context.roomMatches;
+}
+
+export function shouldRenderCameraGrid(spotlightIdentity: string | null): boolean {
+  return spotlightIdentity === null;
+}
+
+export function cameraVideoTriggerId(identity: string): string {
+  return `camera-video-${encodeURIComponent(identity)}`;
 }
 
 export async function switchCameraDevice(
