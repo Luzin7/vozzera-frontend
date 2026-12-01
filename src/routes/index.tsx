@@ -518,6 +518,8 @@ function Index() {
     callSessions,
     micEnabled: voice.micEnabled,
     onToggleMic: handleToggleMic,
+    cameraOn: voice.cameraOn,
+    onToggleCamera: () => void voice.toggleCamera(),
     onLeaveVoice: handleLeaveVoice,
     unread,
     volumes: voice.volumes,
