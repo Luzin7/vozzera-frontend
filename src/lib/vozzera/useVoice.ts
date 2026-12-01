@@ -1331,8 +1331,7 @@ export function useVoice(options?: UseVoiceOptions) {
     [mutedParticipants, pushToTalkIdleParticipants],
   );
   const micEnabled = pushToTalkEnabled ? !hardMuted : micOn;
-  const cameraMessage =
-    camera.notice ?? (camera.error ? cameraErrorMessageFor(camera.error) : null);
+  const cameraMessage = camera.error ? cameraErrorMessageFor(camera.error) : null;
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -1426,5 +1425,6 @@ export function useVoice(options?: UseVoiceOptions) {
     toggleMic,
     toggleCamera: camera.toggle,
     switchCamera: camera.switchCamera,
+    switchCameraFacingMode: camera.switchFacingMode,
   };
 }
