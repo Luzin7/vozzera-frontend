@@ -768,6 +768,7 @@ function Index() {
                 onToggleMic={handleToggleMic}
                 onToggleCamera={() => void voice.toggleCamera()}
                 onSelectCameraDevice={(deviceId) => void voice.switchCamera(deviceId)}
+                onSwitchCameraFacingMode={() => void voice.switchCameraFacingMode()}
                 onToggleDeafen={handleToggleDeafen}
                 onToggleScreenShare={handleToggleScreenShare}
                 onReduceLocalQuality={reduceScreenQuality}
