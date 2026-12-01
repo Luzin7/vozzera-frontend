@@ -11,6 +11,7 @@ import {
   Settings,
   Settings2,
   Video,
+  VideoOff,
   Volume2,
   VolumeX,
   HeadphoneOff,
@@ -63,6 +64,8 @@ type Props = {
   callSessions: CallSessions;
   micEnabled: boolean;
   onToggleMic: () => void;
+  cameraOn?: boolean;
+  onToggleCamera?: () => void;
   onLeaveVoice: () => void;
   unread: Record<string, number>;
   volumes: Record<string, number>;
@@ -205,6 +208,8 @@ export const RoomSidebar = memo(function RoomSidebar({
   callSessions,
   micEnabled,
   onToggleMic,
+  cameraOn = false,
+  onToggleCamera,
   onLeaveVoice,
   unread,
   volumes,
@@ -591,6 +596,16 @@ export const RoomSidebar = memo(function RoomSidebar({
               >
                 {micEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
               </VoiceControlButton>
+              {cameraOn && onToggleCamera && (
+                <VoiceControlButton
+                  label="Desligar câmera"
+                  active
+                  disabled={voiceStatus !== "connected"}
+                  onClick={onToggleCamera}
+                >
+                  <VideoOff className="h-4 w-4" />
+                </VoiceControlButton>
+              )}
               <Button
                 size="icon"
                 variant="ghost"
