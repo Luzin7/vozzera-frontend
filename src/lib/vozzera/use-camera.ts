@@ -13,9 +13,11 @@ import {
   CAMERA_PUBLISH_OPTIONS,
   DESKTOP_CAMERA_CAP,
   MOBILE_CAMERA_CAP,
+  cameraCaptureIsCurrent,
   cameraSubscriptionDecisions,
   cameraErrorFrom,
   canPublishCamera,
+  nextCameraFacingMode,
   switchCameraDevice,
   type CameraFacingMode,
 } from "@/lib/vozzera/camera";
@@ -30,7 +32,7 @@ type UseCameraOptions = {
 };
 
 type CameraOperation = "enable" | "disable" | null;
-type CameraPageAction = "keep" | "resume" | "disable";
+type CameraPageAction = "keep" | "inspect";
 
 export function cameraOperationFor(targetOn: boolean, cameraOn: boolean): CameraOperation {
   if (targetOn === cameraOn) return null;
@@ -41,15 +43,9 @@ export function nextCameraTarget(targetOn: boolean): boolean {
   return !targetOn;
 }
 
-export function cameraPageAction(
-  hidden: boolean,
-  pageExiting: boolean,
-  mobile = false,
-): CameraPageAction {
-  if (pageExiting) return "disable";
-  if (hidden && mobile) return "disable";
+export function cameraPageAction(hidden: boolean): CameraPageAction {
   if (hidden) return "keep";
-  return "resume";
+  return "inspect";
 }
 
 function cameraPublicationFor(participant: Participant): TrackPublication | undefined {
@@ -73,12 +69,12 @@ async function cameraPermissionDenied(): Promise<boolean> {
 export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
   const [cameraOn, setCameraOn] = useState(false);
   const [error, setError] = useState<CameraErrorKind | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<CameraFacingMode>("user");
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
   const trackRef = useRef<LocalVideoTrack | null>(null);
   const observedMediaTrackRef = useRef<MediaStreamTrack | null>(null);
   const targetOnRef = useRef(false);
+  const captureRevisionRef = useRef(0);
   const transitionRef = useRef<Promise<void>>(Promise.resolve());
   const mobileRef = useRef(false);
 
@@ -87,6 +83,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       if (!targetOnRef.current) return;
       if (trackRef.current !== track || track.mediaStreamTrack !== mediaTrack) return;
       targetOnRef.current = false;
+      captureRevisionRef.current += 1;
       setError("publish-failed");
       const room = roomRef.current;
       if (room) void room.localParticipant.unpublishTrack(track, true).catch(() => undefined);
@@ -172,6 +169,14 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
   const enableOnce = useCallback(async () => {
     const room = roomRef.current;
     if (!room) return;
+    const revision = captureRevisionRef.current;
+    const captureIsCurrent = () =>
+      cameraCaptureIsCurrent({
+        targetOn: targetOnRef.current,
+        revision,
+        currentRevision: captureRevisionRef.current,
+        roomMatches: roomRef.current === room,
+      });
     if (deviceCount === 0) {
       setError("no-device");
       targetOnRef.current = false;
@@ -182,7 +187,9 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       targetOnRef.current = false;
       return;
     }
-    if (await cameraPermissionDenied()) {
+    const permissionDenied = await cameraPermissionDenied();
+    if (!captureIsCurrent()) return;
+    if (permissionDenied) {
       setError("denied");
       targetOnRef.current = false;
       return;
@@ -191,10 +198,16 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     let track: LocalVideoTrack;
     try {
       const { createLocalVideoTrack } = await import("livekit-client");
+      if (!captureIsCurrent()) return;
       track = await createLocalVideoTrack({ resolution: VideoPresets.h720, facingMode });
     } catch (captureError) {
+      if (!captureIsCurrent()) return;
       setError(cameraErrorFrom(captureError));
       targetOnRef.current = false;
+      return;
+    }
+    if (!captureIsCurrent()) {
+      track.stop();
       return;
     }
 
@@ -202,13 +215,18 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       await room.localParticipant.publishTrack(track, CAMERA_PUBLISH_OPTIONS);
     } catch {
       track.stop();
+      if (!captureIsCurrent()) return;
       setError("publish-failed");
       targetOnRef.current = false;
       return;
     }
+    if (!captureIsCurrent()) {
+      await room.localParticipant.unpublishTrack(track, true).catch(() => undefined);
+      track.stop();
+      return;
+    }
 
     setError(null);
-    setNotice(null);
     syncLocalTrack(track);
   }, [deviceCount, facingMode, roomRef, syncLocalTrack]);
 
@@ -240,21 +258,13 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
 
   const disable = useCallback(() => {
     targetOnRef.current = false;
+    captureRevisionRef.current += 1;
     return queueReconcile();
   }, [queueReconcile]);
 
-  const disableForPageExit = useCallback(() => {
-    targetOnRef.current = false;
-    const track = trackRef.current;
-    if (!track) return;
-    const room = roomRef.current;
-    if (room) void room.localParticipant.unpublishTrack(track, true).catch(() => undefined);
-    track.stop();
-    syncLocalTrack(null);
-  }, [roomRef, syncLocalTrack]);
-
   const toggle = useCallback(() => {
     targetOnRef.current = nextCameraTarget(targetOnRef.current);
+    captureRevisionRef.current += 1;
     return queueReconcile();
   }, [queueReconcile]);
 
@@ -274,6 +284,22 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     },
     [roomRef, syncLocalTrack],
   );
+
+  const switchFacingMode = useCallback(async () => {
+    const track = trackRef.current;
+    if (!track) return;
+    const nextFacingMode = nextCameraFacingMode(currentFacingMode(track));
+    try {
+      await track.restartTrack({ facingMode: nextFacingMode, resolution: VideoPresets.h720 });
+      if (trackRef.current !== track || !targetOnRef.current) return;
+      setFacingMode(nextFacingMode);
+      syncLocalTrack(track);
+      setError(null);
+    } catch {
+      if (trackRef.current !== track) return;
+      setError("publish-failed");
+    }
+  }, [syncLocalTrack]);
 
   const onTrackSubscribed = useCallback(
     (room: Room, track: import("livekit-client").Track) => {
@@ -333,6 +359,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     (publication: LocalTrackPublication) => {
       if (publication.source !== Track.Source.Camera) return false;
       targetOnRef.current = false;
+      captureRevisionRef.current += 1;
       syncLocalTrack(null);
       return true;
     },
@@ -343,12 +370,12 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
 
   const resetState = useCallback(() => {
     targetOnRef.current = false;
+    captureRevisionRef.current += 1;
     trackRef.current?.stop();
     trackRef.current = null;
     observedMediaTrackRef.current = null;
     setCameraOn(false);
     setError(null);
-    setNotice(null);
     setFacingMode("user");
     setActiveDeviceId(null);
     resetCameraStore();
@@ -383,49 +410,24 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
 
   useEffect(() => {
     const onVisibilityChange = () => {
-      const action = cameraPageAction(document.hidden, false, mobileRef.current);
+      const action = cameraPageAction(document.hidden);
       if (action === "keep") return;
-      if (action === "disable") {
-        if (!trackRef.current) return;
-        setNotice("Sua câmera foi desligada quando você saiu da aba.");
-        void disable();
-        return;
-      }
-
       const track = trackRef.current;
-      if (!track?.isMuted) return;
-      void track
-        .restartTrack({ facingMode, resolution: VideoPresets.h720 })
-        .then(() => {
-          if (trackRef.current === track) syncLocalTrack(track);
-        })
-        .catch(() => {
-          setError("publish-failed");
-          void disable();
-        });
-    };
-    const onPageHide = () => {
-      if (cameraPageAction(document.hidden, true) !== "disable") return;
-      if (!trackRef.current) return;
-      setNotice("Sua câmera foi desligada quando você saiu da aba.");
-      disableForPageExit();
+      if (!track || track.mediaStreamTrack.readyState !== "ended") return;
+      handleLocalTrackEnded(track, track.mediaStreamTrack);
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", onPageHide);
-    };
-  }, [disable, disableForPageExit, facingMode, syncLocalTrack]);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [handleLocalTrackEnded]);
 
   return useMemo(
     () => ({
       cameraOn,
       error,
-      notice,
       activeDeviceId,
       toggle,
       switchCamera,
+      switchFacingMode,
       applySubscriptionCap,
       onTrackSubscribed,
       onTrackUnsubscribed,
@@ -440,7 +442,6 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       applySubscriptionCap,
       cameraOn,
       error,
-      notice,
       onLocalTrackPublished,
       onLocalTrackUnpublished,
       onPublicationChanged,
@@ -449,6 +450,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       removeParticipant,
       resetState,
       switchCamera,
+      switchFacingMode,
       toggle,
     ],
   );

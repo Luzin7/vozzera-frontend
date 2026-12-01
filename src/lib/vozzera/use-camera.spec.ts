@@ -23,20 +23,11 @@ describe("camera state machine", () => {
 });
 
 describe("camera page lifecycle", () => {
-  it("keeps publishing while another tab is active", () => {
-    expect(cameraPageAction(true, false)).toBe("keep");
+  it("keeps publishing in the background on desktop and mobile", () => {
+    expect(cameraPageAction(true)).toBe("keep");
   });
 
-  it("disables the camera when a mobile browser goes to background", () => {
-    expect(cameraPageAction(true, false, true)).toBe("disable");
-  });
-
-  it("resumes a browser-muted track after returning to the tab", () => {
-    expect(cameraPageAction(false, false)).toBe("resume");
-  });
-
-  it("disables the camera whenever the page is exiting", () => {
-    expect(cameraPageAction(true, true)).toBe("disable");
-    expect(cameraPageAction(false, true)).toBe("disable");
+  it("inspects an interrupted track without restarting it after returning", () => {
+    expect(cameraPageAction(false)).toBe("inspect");
   });
 });
