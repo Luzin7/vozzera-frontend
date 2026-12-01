@@ -29,6 +29,11 @@ export type CameraStageSelection = {
   cameraOn: boolean;
 };
 
+export type CameraStageContext = {
+  pinned: boolean;
+  speakingIdentity: string | null;
+};
+
 export type CameraFacingMode = "user" | "environment";
 
 export type CameraCaptureContext = {
@@ -126,8 +131,12 @@ export function cameraSubscriptionDecisions(
     }));
 }
 
-function preferredStageIdentity(participants: readonly CameraParticipant[]): string | null {
+function preferredStageIdentity(
+  participants: readonly CameraParticipant[],
+  speakingIdentity: string | null,
+): string | null {
   return (
+    participants.find((participant) => participant.identity === speakingIdentity)?.identity ??
     participants.find((participant) => participant.isLocal && participant.cameraOn)?.identity ??
     participants.find((participant) => participant.cameraOn)?.identity ??
     participants.find((participant) => participant.isLocal)?.identity ??
@@ -140,19 +149,26 @@ export function nextStageSelection(
   previous: CameraStageSelection,
   currentIdentity: string | null,
   participants: readonly CameraParticipant[],
+  context: CameraStageContext = { pinned: false, speakingIdentity: null },
 ): string | null {
   const current = participants.find((participant) => participant.identity === currentIdentity);
-  if (!current) return preferredStageIdentity(participants);
+  if (!current) return preferredStageIdentity(participants, context.speakingIdentity);
+  if (context.pinned) return currentIdentity;
+
+  const speaking = participants.find(
+    (participant) => participant.identity === context.speakingIdentity,
+  );
+  if (speaking) return speaking.identity;
 
   const currentTurnedOff =
     previous.identity === currentIdentity && previous.cameraOn && !current.cameraOn;
-  if (currentTurnedOff) return preferredStageIdentity(participants);
+  if (currentTurnedOff) return preferredStageIdentity(participants, null);
 
   const localAvatarHasRemoteVideo =
     current.isLocal &&
     !current.cameraOn &&
     participants.some((participant) => !participant.isLocal && participant.cameraOn);
-  if (localAvatarHasRemoteVideo) return preferredStageIdentity(participants);
+  if (localAvatarHasRemoteVideo) return preferredStageIdentity(participants, null);
 
   return currentIdentity;
 }
