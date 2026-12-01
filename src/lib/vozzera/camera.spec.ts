@@ -2,12 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   CAMERA_PUBLISH_OPTIONS,
+  cameraCaptureIsCurrent,
   cameraSubscriptionDecisions,
+  cameraVideoTriggerId,
   cameraErrorFrom,
   canPublishCamera,
   isMirroredPreview,
   nextCameraDeviceId,
+  nextCameraFacingMode,
   nextStageSelection,
+  shouldRenderCameraGrid,
   switchCameraDevice,
   videoInputDevices,
   visibleCameraIdentities,
@@ -179,6 +183,11 @@ describe("camera devices", () => {
     expect(nextCameraDeviceId([{ deviceId: "front", label: "Frontal" }], "front")).toBeNull();
   });
 
+  it("alternates the mobile facing mode without depending on enumerated devices", () => {
+    expect(nextCameraFacingMode("user")).toBe("environment");
+    expect(nextCameraFacingMode("environment")).toBe("user");
+  });
+
   it("switches the active video input without republishing", async () => {
     const switchActiveDevice = vi.fn().mockResolvedValue(true);
     await switchCameraDevice({ switchActiveDevice }, "rear");
@@ -190,5 +199,30 @@ describe("camera devices", () => {
     await expect(switchCameraDevice({ switchActiveDevice }, "rear")).rejects.toBeInstanceOf(
       CameraDeviceSwitchFailedError,
     );
+  });
+});
+
+describe("camera capture lifecycle", () => {
+  const currentCapture = {
+    targetOn: true,
+    revision: 3,
+    currentRevision: 3,
+    roomMatches: true,
+  };
+
+  it("accepts only the current room and camera intent", () => {
+    expect(cameraCaptureIsCurrent(currentCapture)).toBe(true);
+    expect(cameraCaptureIsCurrent({ ...currentCapture, targetOn: false })).toBe(false);
+    expect(cameraCaptureIsCurrent({ ...currentCapture, currentRevision: 4 })).toBe(false);
+    expect(cameraCaptureIsCurrent({ ...currentCapture, roomMatches: false })).toBe(false);
+  });
+
+  it("renders either the grid or the spotlight video surface", () => {
+    expect(shouldRenderCameraGrid(null)).toBe(true);
+    expect(shouldRenderCameraGrid("remote-1")).toBe(false);
+  });
+
+  it("provides a stable focus target after closing the spotlight", () => {
+    expect(cameraVideoTriggerId("remote/1")).toBe("camera-video-remote%2F1");
   });
 });
