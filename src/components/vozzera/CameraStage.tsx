@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CameraTileVideo } from "@/components/vozzera/CameraTileVideo";
+import { ParticipantMenu } from "@/components/vozzera/ParticipantMenu";
 import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
-import { nextCameraDeviceId, nextStageSelection, type CameraDevice } from "@/lib/vozzera/camera";
+import { nextStageSelection } from "@/lib/vozzera/camera";
 import { CAMERA_SWITCH_TEXT } from "@/lib/vozzera/camera-errors";
 import { useCameraState } from "@/lib/vozzera/camera-store";
 
@@ -12,8 +13,54 @@ type StageParticipant = {
   identity: string;
   name: string;
   isLocal: boolean;
+  isAway: boolean;
   cameraOn: boolean;
+  isMuted: boolean;
+  isStreaming: boolean;
+  volume: number;
+  screenShareVolume: number;
 };
+
+type StageMenuActions = {
+  onSetVolume: (identity: string, volume: number) => void;
+  onSetScreenShareVolume: (identity: string, volume: number) => void;
+  onToggleLocalMute: (identity: string) => void;
+  onToggleLocalScreenShareMute: (identity: string) => void;
+};
+
+function StageParticipantMenu({
+  participant,
+  actions,
+  triggerClassName,
+}: Readonly<{
+  participant: StageParticipant;
+  actions: StageMenuActions;
+  triggerClassName: string;
+}>) {
+  if (participant.isLocal || participant.isAway) return null;
+  return (
+    <ParticipantMenu
+      name={participant.name}
+      volume={participant.volume}
+      screenShareVolume={participant.screenShareVolume}
+      locallyMuted={participant.volume === 0}
+      screenShareLocallyMuted={participant.screenShareVolume === 0}
+      isMuted={participant.isMuted}
+      isStreaming={participant.isStreaming}
+      identity={participant.identity}
+      onSetVolume={(volume) => actions.onSetVolume(participant.identity, volume)}
+      onSetScreenShareVolume={(volume) =>
+        actions.onSetScreenShareVolume(participant.identity, volume)
+      }
+      onToggleLocalMute={() => actions.onToggleLocalMute(participant.identity)}
+      onToggleLocalScreenShareMute={() =>
+        actions.onToggleLocalScreenShareMute(participant.identity)
+      }
+      triggerClassName={triggerClassName}
+      iconClassName="h-4 w-4 opacity-100"
+    />
+  );
+}
 
 function StageSurface({ participant }: Readonly<{ participant: StageParticipant }>) {
   const camera = useCameraState(participant.identity);
@@ -40,33 +87,40 @@ function RailParticipant({
   participant,
   selected,
   onSelect,
+  actions,
 }: Readonly<{
   participant: StageParticipant;
   selected: boolean;
   onSelect: () => void;
+  actions: StageMenuActions;
 }>) {
   const camera = useCameraState(participant.identity);
   return (
-    <button
-      type="button"
+    <div
       className={`relative flex h-20 aspect-video shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border bg-card ${selected ? "border-primary" : "border-border"}`}
-      onClick={onSelect}
-      aria-pressed={selected}
     >
-      {camera.on && camera.track ? (
-        <CameraTileVideo
-          identity={participant.identity}
-          name={participant.name}
-          camera={camera}
-          className="relative h-full w-full cursor-pointer"
-        />
-      ) : (
-        <span
-          className={`flex h-10 w-10 items-center justify-center rounded-full font-mono text-xs font-semibold ${avatarColorClass(participant.name)}`}
-        >
-          {initials(participant.name)}
-        </span>
-      )}
+      <button
+        type="button"
+        className="absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        onClick={onSelect}
+        aria-pressed={selected}
+        aria-label={`Selecionar ${participant.name} no palco`}
+      >
+        {camera.on && camera.track ? (
+          <CameraTileVideo
+            identity={participant.identity}
+            name={participant.name}
+            camera={camera}
+            className="relative h-full w-full cursor-pointer"
+          />
+        ) : (
+          <span
+            className={`flex h-10 w-10 items-center justify-center rounded-full font-mono text-xs font-semibold ${avatarColorClass(participant.name)}`}
+          >
+            {initials(participant.name)}
+          </span>
+        )}
+      </button>
       <span className="absolute bottom-1 left-1 z-20 max-w-[calc(100%-0.5rem)] truncate rounded bg-background/80 px-1 text-xs">
         {participant.name}
       </span>
@@ -80,22 +134,25 @@ function RailParticipant({
           className="absolute right-1 top-1 z-20 h-4 w-4 rounded bg-background/80 p-0.5 text-primary"
         />
       )}
-    </button>
+      <StageParticipantMenu
+        participant={participant}
+        actions={actions}
+        triggerClassName="group/volume absolute bottom-1 right-1 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+    </div>
   );
 }
 
 export function CameraStage({
   participants,
   cameraOn,
-  cameraDevices,
-  activeCameraDeviceId,
   onSwitchCamera,
+  menuActions,
 }: Readonly<{
   participants: StageParticipant[];
   cameraOn: boolean;
-  cameraDevices: CameraDevice[];
-  activeCameraDeviceId: string | null;
-  onSwitchCamera: (deviceId: string) => void;
+  onSwitchCamera: () => void;
+  menuActions: StageMenuActions;
 }>) {
   const [selectedIdentity, setSelectedIdentity] = useState<string | null>(() =>
     nextStageSelection({ identity: null, cameraOn: false }, null, participants),
@@ -104,7 +161,6 @@ export function CameraStage({
   const selected =
     participants.find((participant) => participant.identity === selectedIdentity) ??
     participants[0];
-  const nextDeviceId = nextCameraDeviceId(cameraDevices, activeCameraDeviceId);
 
   useEffect(() => {
     const nextIdentity = nextStageSelection(
@@ -139,12 +195,17 @@ export function CameraStage({
             />
           )}
         </span>
-        {cameraOn && selected.isLocal && nextDeviceId && (
+        <StageParticipantMenu
+          participant={selected}
+          actions={menuActions}
+          triggerClassName="group/volume absolute bottom-2 right-2 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        {cameraOn && (
           <Button
             size="icon"
             variant="secondary"
             className="absolute right-2 top-2 z-20 h-11 w-11"
-            onClick={() => onSwitchCamera(nextDeviceId)}
+            onClick={onSwitchCamera}
             title={CAMERA_SWITCH_TEXT}
           >
             <SwitchCamera className="h-4 w-4" />
@@ -164,6 +225,7 @@ export function CameraStage({
               participant={participant}
               selected={participant.identity === selected.identity}
               onSelect={() => setSelectedIdentity(participant.identity)}
+              actions={menuActions}
             />
           ))}
       </div>

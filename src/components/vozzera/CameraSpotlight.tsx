@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CameraTileVideo } from "@/components/vozzera/CameraTileVideo";
 import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
+import { cameraVideoTriggerId } from "@/lib/vozzera/camera";
 import { useCameraState } from "@/lib/vozzera/camera-store";
 
 type SpotlightParticipant = { identity: string; name: string };
@@ -9,7 +10,7 @@ type SpotlightParticipant = { identity: string; name: string };
 type Props = {
   participant: SpotlightParticipant;
   participants: SpotlightParticipant[];
-  opener: HTMLButtonElement | null;
+  openerIdentity: string;
   onSelect: (participant: SpotlightParticipant) => void;
   onClose: () => void;
 };
@@ -62,7 +63,7 @@ function SpotlightThumbnail({ participant }: Readonly<{ participant: SpotlightPa
 export function CameraSpotlight({
   participant,
   participants,
-  opener,
+  openerIdentity,
   onSelect,
   onClose,
 }: Readonly<Props>) {
@@ -78,7 +79,9 @@ export function CameraSpotlight({
         className="inset-0 left-0 top-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-background p-3 [&>button:last-child]:hidden"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          opener?.focus();
+          window.requestAnimationFrame(() => {
+            document.getElementById(cameraVideoTriggerId(openerIdentity))?.focus();
+          });
         }}
       >
         <DialogTitle className="sr-only">Vídeo de {participant.name}</DialogTitle>
