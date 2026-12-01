@@ -524,6 +524,14 @@ export function useVoice(options?: UseVoiceOptions) {
   pushToTalkBindingRef.current = pushToTalkBinding;
 
   const camera = useCamera({ roomRef, deviceCount: cameraDeviceCount });
+  const applyCameraSubscriptionCap = camera.applySubscriptionCap;
+  const handleCameraTrackSubscribed = camera.onTrackSubscribed;
+  const handleCameraTrackUnsubscribed = camera.onTrackUnsubscribed;
+  const handleCameraPublicationChanged = camera.onPublicationChanged;
+  const handleLocalCameraTrackPublished = camera.onLocalTrackPublished;
+  const handleLocalCameraTrackUnpublished = camera.onLocalTrackUnpublished;
+  const removeCameraParticipant = camera.removeParticipant;
+  const resetCameraState = camera.resetState;
 
   const {
     volumes,
@@ -610,18 +618,17 @@ export function useVoice(options?: UseVoiceOptions) {
       const remoteParticipants = Array.from(room.remoteParticipants.values());
       lastRemoteCountRef.current = remoteParticipants.length;
       const localIdentity = room.localParticipant.identity;
-      const next = [room.localParticipant, ...remoteParticipants].map((participant) =>
-        callParticipantFrom(
+      const next = [room.localParticipant, ...remoteParticipants].map((participant) => {
+        const cameraPublication = participant.getTrackPublication(Track.Source.Camera);
+        return callParticipantFrom(
           {
             identity: participant.identity,
             name: participant.name || participant.identity,
-            cameraOn:
-              participant.getTrackPublication(Track.Source.Camera) !== undefined &&
-              participant.getTrackPublication(Track.Source.Camera)?.isMuted !== true,
+            cameraOn: cameraPublication !== undefined && !cameraPublication.isMuted,
           },
           localIdentity,
-        ),
-      );
+        );
+      });
       setParticipants((prev) => reuseCallParticipants(prev, next));
       for (const participant of remoteParticipants) applyParticipantVolumes(participant);
     },
@@ -661,14 +668,14 @@ export function useVoice(options?: UseVoiceOptions) {
     resetScreenShareState();
     resetLiveShareState();
     resetKrispFilterState();
-    camera.resetState();
+    resetCameraState();
   }, [
     resetSpeaking,
     resetParticipantVolumeState,
     resetScreenShareState,
     resetLiveShareState,
     resetKrispFilterState,
-    camera,
+    resetCameraState,
   ]);
 
   const refreshMediaDevices = useCallback(async () => {
@@ -998,13 +1005,13 @@ export function useVoice(options?: UseVoiceOptions) {
             hasWatchIntent,
           },
           camera: {
-            applySubscriptionCap: camera.applySubscriptionCap,
-            onTrackSubscribed: camera.onTrackSubscribed,
-            onTrackUnsubscribed: camera.onTrackUnsubscribed,
-            onPublicationChanged: camera.onPublicationChanged,
-            onLocalTrackPublished: camera.onLocalTrackPublished,
-            onLocalTrackUnpublished: camera.onLocalTrackUnpublished,
-            removeParticipant: camera.removeParticipant,
+            applySubscriptionCap: applyCameraSubscriptionCap,
+            onTrackSubscribed: handleCameraTrackSubscribed,
+            onTrackUnsubscribed: handleCameraTrackUnsubscribed,
+            onPublicationChanged: handleCameraPublicationChanged,
+            onLocalTrackPublished: handleLocalCameraTrackPublished,
+            onLocalTrackUnpublished: handleLocalCameraTrackUnpublished,
+            removeParticipant: removeCameraParticipant,
           },
           syncLocalMicTrack,
           onLocalSpeech,
@@ -1119,7 +1126,13 @@ export function useVoice(options?: UseVoiceOptions) {
       refreshLiveShares,
       applyInitialShares,
       hasWatchIntent,
-      camera,
+      applyCameraSubscriptionCap,
+      handleCameraTrackSubscribed,
+      handleCameraTrackUnsubscribed,
+      handleCameraPublicationChanged,
+      handleLocalCameraTrackPublished,
+      handleLocalCameraTrackUnpublished,
+      removeCameraParticipant,
       resetRoomState,
     ],
   );
@@ -1356,7 +1369,6 @@ export function useVoice(options?: UseVoiceOptions) {
     micEnabled,
     cameraOn: camera.cameraOn,
     cameraAvailable: cameraDeviceCount !== 0,
-    cameraFacingMode: camera.facingMode,
     cameraDevices,
     activeCameraDeviceId: camera.activeDeviceId,
     cameraMessage,
@@ -1413,7 +1425,6 @@ export function useVoice(options?: UseVoiceOptions) {
     toggleDeafen,
     toggleMic,
     toggleCamera: camera.toggle,
-    disableCamera: camera.disable,
     switchCamera: camera.switchCamera,
   };
 }

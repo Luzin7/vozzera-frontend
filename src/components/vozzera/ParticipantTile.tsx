@@ -16,7 +16,6 @@ type ParticipantTileProps = {
   isAway: boolean;
   layoutClassName: string;
   isSpeaking: boolean;
-  cameraOn: boolean;
   isMuted: boolean;
   isDeafened: boolean;
   isLocallyInaudible: boolean;
@@ -36,7 +35,51 @@ type ParticipantTileProps = {
 };
 
 const TILE_MENU_TRIGGER_CLASS =
-  "group/volume absolute inset-0 cursor-pointer rounded-xl transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "group/volume absolute bottom-2 right-2 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+
+function ParticipantStatus({
+  name,
+  isLocal,
+  cameraOn,
+  isMuted,
+  isDeafened,
+  isLocallyInaudible,
+  quality,
+}: Readonly<{
+  name: string;
+  isLocal: boolean;
+  cameraOn: boolean;
+  isMuted: boolean;
+  isDeafened: boolean;
+  isLocallyInaudible: boolean;
+  quality: string | undefined;
+}>) {
+  return (
+    <>
+      <span className="truncate">{name}</span>
+      {cameraOn && (
+        <Video
+          aria-label={isLocal ? "Sua câmera está ligada" : `${name} está com a câmera ligada`}
+          className="h-3.5 w-3.5 shrink-0 text-primary"
+        />
+      )}
+      <ConnectionQualityBadge quality={quality} />
+      {isMuted && <MicOff className="h-3.5 w-3.5 shrink-0 text-destructive" />}
+      {isDeafened && (
+        <HeadphoneOff
+          aria-label={isLocal ? "Você está no mudo total" : `${name} está no mudo total`}
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        />
+      )}
+      {isLocallyInaudible && (
+        <VolumeX
+          aria-label="Silenciado para você"
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        />
+      )}
+    </>
+  );
+}
 
 export const ParticipantTile = memo(function ParticipantTile({
   identity,
@@ -45,7 +88,6 @@ export const ParticipantTile = memo(function ParticipantTile({
   isAway,
   layoutClassName,
   isSpeaking,
-  cameraOn,
   isMuted,
   isDeafened,
   isLocallyInaudible,
@@ -105,26 +147,6 @@ export const ParticipantTile = memo(function ParticipantTile({
           {...(onCameraActivate ? { onActivate: onCameraActivate } : {})}
         />
       )}
-      {!isLocal && !showsCamera && (
-        <ParticipantMenu
-          name={name}
-          volume={volume}
-          screenShareVolume={screenShareVolume}
-          locallyMuted={volume === 0}
-          screenShareLocallyMuted={screenShareVolume === 0}
-          isMuted={isMuted}
-          isStreaming={isStreaming}
-          identity={identity}
-          onSetVolume={(next) => onSetVolume(identity, next)}
-          onSetScreenShareVolume={(next) => onSetScreenShareVolume(identity, next)}
-          onToggleLocalMute={() => onToggleLocalMute(identity)}
-          onToggleLocalScreenShareMute={() => onToggleLocalScreenShareMute(identity)}
-          triggerClassName={TILE_MENU_TRIGGER_CLASS}
-          iconClassName="absolute bottom-3 right-3 h-4 w-4"
-        >
-          {null}
-        </ParticipantMenu>
-      )}
       {liveShareName !== undefined && (
         <LiveShareTileControls
           identity={identity}
@@ -144,28 +166,36 @@ export const ParticipantTile = memo(function ParticipantTile({
         </div>
       )}
 
-      <div className="absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-md bg-background/80 px-2 py-1 text-sm text-foreground">
-        <span className="truncate">{name}</span>
-        {cameraOn && (
-          <Video
-            aria-label={isLocal ? "Sua câmera está ligada" : `${name} está com a câmera ligada`}
-            className="h-3.5 w-3.5 shrink-0 text-primary"
-          />
-        )}
-        <ConnectionQualityBadge quality={quality} />
-        {isMuted && <MicOff className="h-3.5 w-3.5 shrink-0 text-destructive" />}
-        {isDeafened && (
-          <HeadphoneOff
-            aria-label={isLocal ? "Você está no mudo total" : `${name} está no mudo total`}
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-          />
-        )}
-        {isLocallyInaudible && (
-          <VolumeX
-            aria-label="Silenciado para você"
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-          />
-        )}
+      {!isLocal && (
+        <ParticipantMenu
+          name={name}
+          volume={volume}
+          screenShareVolume={screenShareVolume}
+          locallyMuted={volume === 0}
+          screenShareLocallyMuted={screenShareVolume === 0}
+          isMuted={isMuted}
+          isStreaming={isStreaming}
+          identity={identity}
+          onSetVolume={(next) => onSetVolume(identity, next)}
+          onSetScreenShareVolume={(next) => onSetScreenShareVolume(identity, next)}
+          onToggleLocalMute={() => onToggleLocalMute(identity)}
+          onToggleLocalScreenShareMute={() => onToggleLocalScreenShareMute(identity)}
+          triggerClassName={TILE_MENU_TRIGGER_CLASS}
+          iconClassName="h-4 w-4 opacity-100"
+        />
+      )}
+      <div
+        className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-md bg-background/80 px-2 py-1 text-sm text-foreground ${isLocal ? "max-w-[calc(100%-1.5rem)]" : "max-w-[calc(100%-4.5rem)]"}`}
+      >
+        <ParticipantStatus
+          name={name}
+          isLocal={isLocal}
+          cameraOn={camera.on}
+          isMuted={isMuted}
+          isDeafened={isDeafened}
+          isLocallyInaudible={isLocallyInaudible}
+          quality={quality}
+        />
       </div>
     </article>
   );

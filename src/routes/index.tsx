@@ -797,8 +797,6 @@ function Index() {
                 onLoadOlder={loadOlder}
                 editLastRequest={editLastRequest}
                 onEditLast={requestEditLast}
-                cameraOn={voice.cameraOn}
-                onDisableCamera={() => void voice.disableCamera()}
               />
             )}
           </div>

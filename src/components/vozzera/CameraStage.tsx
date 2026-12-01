@@ -1,10 +1,10 @@
 import { Camera, SwitchCamera, Video } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CameraTileVideo } from "@/components/vozzera/CameraTileVideo";
 import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
-import { nextCameraDeviceId, type CameraDevice } from "@/lib/vozzera/camera";
+import { nextCameraDeviceId, nextStageSelection, type CameraDevice } from "@/lib/vozzera/camera";
 import { CAMERA_SWITCH_TEXT } from "@/lib/vozzera/camera-errors";
 import { useCameraState } from "@/lib/vozzera/camera-store";
 
@@ -97,16 +97,9 @@ export function CameraStage({
   activeCameraDeviceId: string | null;
   onSwitchCamera: (deviceId: string) => void;
 }>) {
-  const initialIdentity = useMemo(
-    () =>
-      participants.find((participant) => participant.isLocal && participant.cameraOn)?.identity ??
-      participants.find((participant) => participant.cameraOn)?.identity ??
-      participants.find((participant) => participant.isLocal)?.identity ??
-      participants[0]?.identity ??
-      null,
-    [participants],
+  const [selectedIdentity, setSelectedIdentity] = useState<string | null>(() =>
+    nextStageSelection({ identity: null, cameraOn: false }, null, participants),
   );
-  const [selectedIdentity, setSelectedIdentity] = useState<string | null>(initialIdentity);
   const previousSelectionRef = useRef({ identity: selectedIdentity, cameraOn: false });
   const selected =
     participants.find((participant) => participant.identity === selectedIdentity) ??
@@ -114,27 +107,23 @@ export function CameraStage({
   const nextDeviceId = nextCameraDeviceId(cameraDevices, activeCameraDeviceId);
 
   useEffect(() => {
-    const previous = previousSelectionRef.current;
-    const selectedStillExists = participants.some((item) => item.identity === selectedIdentity);
-    const selectedTurnedOff =
-      previous.identity === selectedIdentity && previous.cameraOn && selected?.cameraOn === false;
-    const localAvatarHasRemoteVideo =
-      selected?.isLocal === true &&
-      selected.cameraOn === false &&
-      participants.some((participant) => !participant.isLocal && participant.cameraOn);
-
+    const nextIdentity = nextStageSelection(
+      previousSelectionRef.current,
+      selectedIdentity,
+      participants,
+    );
     previousSelectionRef.current = {
       identity: selectedIdentity,
       cameraOn: selected?.cameraOn ?? false,
     };
-    if (selectedStillExists && !selectedTurnedOff && !localAvatarHasRemoteVideo) return;
-    setSelectedIdentity(initialIdentity);
-  }, [initialIdentity, participants, selected, selectedIdentity]);
+    if (nextIdentity === selectedIdentity) return;
+    setSelectedIdentity(nextIdentity);
+  }, [participants, selected, selectedIdentity]);
 
   if (!selected) return null;
 
   return (
-    <div className="flex min-h-0 shrink-0 flex-col md:hidden">
+    <div className="flex min-h-0 shrink-0 flex-col">
       <div className="relative mx-3 mt-3 flex aspect-[4/3] max-h-[38dvh] items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
         <StageSurface participant={selected} />
         <span className="absolute bottom-2 left-2 z-20 flex items-center gap-1 rounded bg-background/80 px-2 py-1 text-xs">

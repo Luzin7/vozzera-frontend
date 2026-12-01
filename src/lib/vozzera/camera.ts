@@ -1,7 +1,7 @@
 import { VideoPresets } from "livekit-client";
 import type { TrackPublishOptions } from "livekit-client";
 
-import type { CameraErrorKind } from "@/lib/vozzera/camera-errors";
+import { CameraDeviceSwitchFailedError, type CameraErrorKind } from "@/lib/vozzera/camera-errors";
 
 export const DESKTOP_CAMERA_CAP = 6;
 export const MOBILE_CAMERA_CAP = 3;
@@ -16,6 +16,16 @@ export const CAMERA_PUBLISH_OPTIONS: TrackPublishOptions = {
 export type CameraParticipant = {
   identity: string;
   isLocal: boolean;
+  cameraOn: boolean;
+};
+
+export type CameraSubscriptionDecision = {
+  identity: string;
+  enabled: boolean;
+};
+
+export type CameraStageSelection = {
+  identity: string | null;
   cameraOn: boolean;
 };
 
@@ -51,7 +61,7 @@ export async function switchCameraDevice(
   deviceId: string,
 ): Promise<void> {
   const switched = await room.switchActiveDevice("videoinput", deviceId);
-  if (!switched) throw new Error("camera switch failed");
+  if (!switched) throw new CameraDeviceSwitchFailedError();
 }
 
 export function canPublishCamera(
@@ -78,6 +88,50 @@ export function visibleCameraIdentities(
     .filter((participant) => participant.cameraOn && !participant.isLocal)
     .slice(0, cap)
     .map((participant) => participant.identity);
+}
+
+export function cameraSubscriptionDecisions(
+  participants: readonly CameraParticipant[],
+  cap: number,
+): CameraSubscriptionDecision[] {
+  const visible = new Set(visibleCameraIdentities(participants, cap));
+  return participants
+    .filter((participant) => !participant.isLocal)
+    .map((participant) => ({
+      identity: participant.identity,
+      enabled: visible.has(participant.identity),
+    }));
+}
+
+function preferredStageIdentity(participants: readonly CameraParticipant[]): string | null {
+  return (
+    participants.find((participant) => participant.isLocal && participant.cameraOn)?.identity ??
+    participants.find((participant) => participant.cameraOn)?.identity ??
+    participants.find((participant) => participant.isLocal)?.identity ??
+    participants[0]?.identity ??
+    null
+  );
+}
+
+export function nextStageSelection(
+  previous: CameraStageSelection,
+  currentIdentity: string | null,
+  participants: readonly CameraParticipant[],
+): string | null {
+  const current = participants.find((participant) => participant.identity === currentIdentity);
+  if (!current) return preferredStageIdentity(participants);
+
+  const currentTurnedOff =
+    previous.identity === currentIdentity && previous.cameraOn && !current.cameraOn;
+  if (currentTurnedOff) return preferredStageIdentity(participants);
+
+  const localAvatarHasRemoteVideo =
+    current.isLocal &&
+    !current.cameraOn &&
+    participants.some((participant) => !participant.isLocal && participant.cameraOn);
+  if (localAvatarHasRemoteVideo) return preferredStageIdentity(participants);
+
+  return currentIdentity;
 }
 
 export function isMirroredPreview(

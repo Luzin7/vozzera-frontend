@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Track, VideoPresets } from "livekit-client";
 import type {
   LocalTrackPublication,
@@ -13,19 +13,14 @@ import {
   CAMERA_PUBLISH_OPTIONS,
   DESKTOP_CAMERA_CAP,
   MOBILE_CAMERA_CAP,
+  cameraSubscriptionDecisions,
   cameraErrorFrom,
   canPublishCamera,
   switchCameraDevice,
-  visibleCameraIdentities,
   type CameraFacingMode,
 } from "@/lib/vozzera/camera";
 import type { CameraErrorKind } from "@/lib/vozzera/camera-errors";
-import {
-  clearCameraState,
-  resetCameraStore,
-  setCameraState,
-  setLocalCameraPublishing,
-} from "@/lib/vozzera/camera-store";
+import { clearCameraState, resetCameraStore, setCameraState } from "@/lib/vozzera/camera-store";
 
 type RoomRef = { current: Room | null };
 
@@ -98,7 +93,6 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       trackRef.current = null;
       observedMediaTrackRef.current = null;
       setCameraOn(false);
-      setLocalCameraPublishing(false);
       const identity = room?.localParticipant.identity;
       if (identity) clearCameraState(identity);
     },
@@ -112,7 +106,6 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       trackRef.current = track;
       const on = track !== null;
       setCameraOn(on);
-      setLocalCameraPublishing(on);
       setActiveDeviceId(track?.mediaStreamTrack.getSettings().deviceId ?? null);
       if (!track) observedMediaTrackRef.current = null;
       if (!identity) return;
@@ -143,8 +136,8 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
   const applySubscriptionCap = useCallback((room: Room) => {
     const remoteParticipants = [...room.remoteParticipants.values()];
     const cap = mobileRef.current ? MOBILE_CAMERA_CAP : DESKTOP_CAMERA_CAP;
-    const visible = new Set(
-      visibleCameraIdentities(
+    const subscriptionDecisions = new Map(
+      cameraSubscriptionDecisions(
         remoteParticipants.map((participant) => {
           const publication = cameraPublicationFor(participant);
           return {
@@ -154,7 +147,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
           };
         }),
         cap,
-      ),
+      ).map(({ identity, enabled }) => [identity, enabled] as const),
     );
 
     for (const participant of remoteParticipants) {
@@ -163,7 +156,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
         clearCameraState(participant.identity);
         continue;
       }
-      const enabled = visible.has(participant.identity);
+      const enabled = subscriptionDecisions.get(participant.identity) === true;
       publication.setEnabled(enabled);
       const track = enabled && !publication.isMuted ? (publication.videoTrack ?? null) : null;
       setCameraState(participant.identity, {
@@ -232,22 +225,18 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
   }, [roomRef, syncLocalTrack]);
 
   const reconcile = useCallback(async () => {
-    const operation = cameraOperationFor(targetOnRef.current, trackRef.current !== null);
-    if (operation === "enable") await enableOnce();
-    if (operation === "disable") await disableOnce();
-    const nextOperation = cameraOperationFor(targetOnRef.current, trackRef.current !== null);
-    if (nextOperation !== null) await reconcile();
+    while (true) {
+      const operation = cameraOperationFor(targetOnRef.current, trackRef.current !== null);
+      if (operation === null) return;
+      if (operation === "enable") await enableOnce();
+      if (operation === "disable") await disableOnce();
+    }
   }, [disableOnce, enableOnce]);
 
   const queueReconcile = useCallback(() => {
     transitionRef.current = transitionRef.current.then(reconcile, reconcile);
     return transitionRef.current;
   }, [reconcile]);
-
-  const enable = useCallback(() => {
-    targetOnRef.current = true;
-    return queueReconcile();
-  }, [queueReconcile]);
 
   const disable = useCallback(() => {
     targetOnRef.current = false;
@@ -313,7 +302,6 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
         if (publication.isMuted) {
           trackRef.current = localTrack ?? trackRef.current;
           setCameraOn(false);
-          setLocalCameraPublishing(false);
           setCameraState(participant.identity, {
             on: false,
             muted: true,
@@ -430,23 +418,38 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     };
   }, [disable, disableForPageExit, facingMode, syncLocalTrack]);
 
-  return {
-    cameraOn,
-    error,
-    notice,
-    facingMode,
-    activeDeviceId,
-    enable,
-    disable,
-    toggle,
-    switchCamera,
-    applySubscriptionCap,
-    onTrackSubscribed,
-    onTrackUnsubscribed,
-    onPublicationChanged,
-    onLocalTrackPublished,
-    onLocalTrackUnpublished,
-    removeParticipant,
-    resetState,
-  };
+  return useMemo(
+    () => ({
+      cameraOn,
+      error,
+      notice,
+      activeDeviceId,
+      toggle,
+      switchCamera,
+      applySubscriptionCap,
+      onTrackSubscribed,
+      onTrackUnsubscribed,
+      onPublicationChanged,
+      onLocalTrackPublished,
+      onLocalTrackUnpublished,
+      removeParticipant,
+      resetState,
+    }),
+    [
+      activeDeviceId,
+      applySubscriptionCap,
+      cameraOn,
+      error,
+      notice,
+      onLocalTrackPublished,
+      onLocalTrackUnpublished,
+      onPublicationChanged,
+      onTrackSubscribed,
+      onTrackUnsubscribed,
+      removeParticipant,
+      resetState,
+      switchCamera,
+      toggle,
+    ],
+  );
 }

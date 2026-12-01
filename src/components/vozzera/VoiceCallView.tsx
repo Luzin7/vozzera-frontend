@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Check,
   ChevronDown,
   HeadphoneOff,
   Headphones,
@@ -19,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -47,6 +47,7 @@ import { useParticipantStripVisibility } from "@/lib/vozzera/use-participant-str
 import { useCanShareScreen } from "@/lib/vozzera/use-can-share-screen";
 import { labelWithShortcut } from "@/lib/vozzera/voice-shortcuts";
 import type { ConnectionState, ScreenShare, VoiceStatus } from "@/lib/vozzera/useVoice";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 type Props = {
   roomName: string;
@@ -160,6 +161,7 @@ export function VoiceCallView({
   const isSolo = tiles.length === 1;
   const gridLayout = gridLayoutFor(tiles.length);
   const canShare = useCanShareScreen();
+  const isMobile = useIsMobile();
   const deafenLabel = labelWithShortcut(
     deafen ? "Parar de ensurdecer" : "Ensurdecer",
     "toggle-deafen",
@@ -190,28 +192,16 @@ export function VoiceCallView({
   const screenMessage = showHealth ? healthMessage : null;
   const hasCameraVideo = cameraOn || tiles.some((tile) => tile.cameraOn === true);
   const cameraLabel = cameraOn ? "Desligar câmera" : "Ligar câmera";
-  const previousCameraMessageRef = useRef(cameraMessage);
-  const previousScreenMessageRef = useRef(screenMessage);
-  const [statusSource, setStatusSource] = useState<"camera" | "screen" | null>(null);
-
-  useEffect(() => {
-    const cameraChanged = previousCameraMessageRef.current !== cameraMessage;
-    const screenChanged = previousScreenMessageRef.current !== screenMessage;
-    previousCameraMessageRef.current = cameraMessage;
-    previousScreenMessageRef.current = screenMessage;
-
-    setStatusSource((current) => {
-      if (screenChanged && screenMessage) return "screen";
-      if (cameraChanged && cameraMessage) return "camera";
-      if (current === "camera" && !cameraMessage) return screenMessage ? "screen" : null;
-      if (current === "screen" && !screenMessage) return cameraMessage ? "camera" : null;
-      if (current) return current;
-      if (cameraMessage) return "camera";
-      return screenMessage ? "screen" : null;
-    });
-  }, [cameraMessage, screenMessage]);
-
-  const statusMessage = statusSource === "screen" ? screenMessage : cameraMessage;
+  const stageParticipants = useMemo(
+    () =>
+      tiles.map(({ identity, name, isLocal, cameraOn: tileCameraOn }) => ({
+        identity,
+        name,
+        isLocal,
+        cameraOn: tileCameraOn === true,
+      })),
+    [tiles],
+  );
   const openSpotlight = useCallback(
     (identity: string, opener: HTMLButtonElement) => {
       const participant = tiles.find((tile) => tile.identity === identity);
@@ -224,6 +214,14 @@ export function VoiceCallView({
     setSpotlight((current) => (current ? { ...participant, opener: current.opener } : current));
   }, []);
   const closeSpotlight = useCallback(() => setSpotlight(null), []);
+  const spotlightParticipant = spotlight
+    ? (stageParticipants.find((participant) => participant.identity === spotlight.identity) ?? null)
+    : null;
+
+  useEffect(() => {
+    if (!spotlight || spotlightParticipant) return;
+    setSpotlight(null);
+  }, [spotlight, spotlightParticipant]);
 
   return (
     <TooltipProvider>
@@ -267,83 +265,74 @@ export function VoiceCallView({
             </div>
           ) : (
             <>
-              {isConnected && hasCameraVideo && (
+              {isConnected && hasCameraVideo && isMobile ? (
                 <CameraStage
-                  participants={tiles.map(
-                    ({ identity, name, isLocal, cameraOn: tileCameraOn }) => ({
-                      identity,
-                      name,
-                      isLocal,
-                      cameraOn: tileCameraOn === true,
-                    }),
-                  )}
+                  participants={stageParticipants}
                   cameraOn={cameraOn}
                   cameraDevices={cameraDevices}
                   activeCameraDeviceId={activeCameraDeviceId}
                   onSwitchCamera={onSelectCameraDevice}
                 />
+              ) : (
+                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  {showsExitNotice ? (
+                    <div
+                      role="status"
+                      className="flex h-full flex-col items-center justify-center gap-3 text-center"
+                    >
+                      <p className="text-sm text-muted-foreground">
+                        {exitNoticeTextFor(exitNoticeReason)}
+                      </p>
+                      <Button onClick={onReturn}>Entrar de novo</Button>
+                    </div>
+                  ) : status === "connecting" ? (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                      Conectando ao canal {roomName}...
+                    </div>
+                  ) : (
+                    <div
+                      className={`mx-auto grid min-h-full w-full content-center grid-cols-1 gap-3 ${gridLayout}`}
+                    >
+                      {tiles.map(({ identity, name, isLocal, isAway: isTileAway }, index) => (
+                        <SpeakingParticipantTile
+                          key={identity}
+                          identity={identity}
+                          name={name}
+                          isLocal={isLocal}
+                          isAway={isTileAway}
+                          layoutClassName={tileLayoutFor(isSolo, tiles.length === 3 && index === 2)}
+                          isMuted={isParticipantMuted({
+                            identity,
+                            isLocal,
+                            micEnabled,
+                            mutedParticipants,
+                          })}
+                          isDeafened={
+                            (isLocal && deafen) || deafenedParticipants[identity] === true
+                          }
+                          isLocallyInaudible={isParticipantLocallyInaudible(
+                            isLocal,
+                            volumes[identity],
+                          )}
+                          quality={qualities[identity]}
+                          liveShareName={liveShareNames.get(identity)}
+                          isWatchPending={watchingIdentities.has(identity)}
+                          volume={volumes[identity] ?? 1}
+                          screenShareVolume={screenShareVolumes[identity] ?? 1}
+                          isStreaming={screenShares.some((share) => share.identity === identity)}
+                          onSetVolume={onSetVolume}
+                          onSetScreenShareVolume={onSetScreenShareVolume}
+                          onToggleLocalMute={onToggleLocalMute}
+                          onToggleLocalScreenShareMute={onToggleLocalScreenShareMute}
+                          onWatchShare={onWatchShare}
+                          onStopWatchingShare={onStopWatchingShare}
+                          onCameraActivate={openSpotlight}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
-              <div
-                className={`min-h-0 flex-1 overflow-y-auto p-4 ${
-                  isConnected && hasCameraVideo ? "hidden md:block" : ""
-                }`}
-              >
-                {showsExitNotice ? (
-                  <div
-                    role="status"
-                    className="flex h-full flex-col items-center justify-center gap-3 text-center"
-                  >
-                    <p className="text-sm text-muted-foreground">
-                      {exitNoticeTextFor(exitNoticeReason)}
-                    </p>
-                    <Button onClick={onReturn}>Entrar de novo</Button>
-                  </div>
-                ) : status === "connecting" ? (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                    Conectando ao canal {roomName}...
-                  </div>
-                ) : (
-                  <div
-                    className={`mx-auto grid min-h-full w-full content-center grid-cols-1 gap-3 ${gridLayout}`}
-                  >
-                    {tiles.map(({ identity, name, isLocal, isAway: isTileAway }, index) => (
-                      <SpeakingParticipantTile
-                        key={identity}
-                        identity={identity}
-                        name={name}
-                        isLocal={isLocal}
-                        isAway={isTileAway}
-                        cameraOn={tiles[index]?.cameraOn === true}
-                        layoutClassName={tileLayoutFor(isSolo, tiles.length === 3 && index === 2)}
-                        isMuted={isParticipantMuted({
-                          identity,
-                          isLocal,
-                          micEnabled,
-                          mutedParticipants,
-                        })}
-                        isDeafened={(isLocal && deafen) || deafenedParticipants[identity] === true}
-                        isLocallyInaudible={isParticipantLocallyInaudible(
-                          isLocal,
-                          volumes[identity],
-                        )}
-                        quality={qualities[identity]}
-                        liveShareName={liveShareNames.get(identity)}
-                        isWatchPending={watchingIdentities.has(identity)}
-                        volume={volumes[identity] ?? 1}
-                        screenShareVolume={screenShareVolumes[identity] ?? 1}
-                        isStreaming={screenShares.some((share) => share.identity === identity)}
-                        onSetVolume={onSetVolume}
-                        onSetScreenShareVolume={onSetScreenShareVolume}
-                        onToggleLocalMute={onToggleLocalMute}
-                        onToggleLocalScreenShareMute={onToggleLocalScreenShareMute}
-                        onWatchShare={onWatchShare}
-                        onStopWatchingShare={onStopWatchingShare}
-                        onCameraActivate={openSpotlight}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
             </>
           )}
 
@@ -359,10 +348,10 @@ export function VoiceCallView({
             </div>
           )}
 
-          {spotlight && (
+          {spotlight && spotlightParticipant && (
             <CameraSpotlight
-              participant={spotlight}
-              participants={tiles.map(({ identity, name }) => ({ identity, name }))}
+              participant={spotlightParticipant}
+              participants={stageParticipants}
               opener={spotlight.opener}
               onSelect={selectSpotlight}
               onClose={closeSpotlight}
@@ -370,18 +359,26 @@ export function VoiceCallView({
           )}
         </div>
 
-        {statusMessage && (
+        {cameraMessage && (
           <div
             role="status"
             aria-live="polite"
             className="flex shrink-0 items-center justify-center gap-2 border-t border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground"
           >
-            <span>{statusMessage}</span>
-            {statusSource === "screen" && showHealth && (
-              <Button size="sm" variant="secondary" onClick={() => onReduceLocalQuality?.()}>
-                Mudar para Economia
-              </Button>
-            )}
+            <span>{cameraMessage}</span>
+          </div>
+        )}
+
+        {screenMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex shrink-0 items-center justify-center gap-2 border-t border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground"
+          >
+            <span>{screenMessage}</span>
+            <Button size="sm" variant="secondary" onClick={() => onReduceLocalQuality?.()}>
+              Mudar para Economia
+            </Button>
           </div>
         )}
 
@@ -430,18 +427,34 @@ export function VoiceCallView({
             </Button>
 
             <div className="flex items-center">
-              <Button
-                size="icon"
-                variant={cameraOn ? "default" : "secondary"}
-                className={`h-11 w-11 ${cameraOn && cameraDevices.length > 1 ? "md:rounded-r-none" : ""}`}
-                onClick={onToggleCamera}
-                disabled={!isConnected || !cameraAvailable}
-                aria-pressed={cameraOn}
-                title={cameraLabel}
-              >
-                {cameraOn ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
-                <span className="sr-only">{cameraLabel}</span>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className="inline-flex"
+                    tabIndex={!cameraAvailable ? 0 : undefined}
+                    aria-describedby={
+                      !cameraAvailable ? "camera-availability-description" : undefined
+                    }
+                  >
+                    <Button
+                      size="icon"
+                      variant={cameraOn ? "default" : "secondary"}
+                      className={`h-11 w-11 ${cameraOn && cameraDevices.length > 1 ? "md:rounded-r-none" : ""}`}
+                      onClick={onToggleCamera}
+                      disabled={!isConnected || !cameraAvailable}
+                      aria-describedby={
+                        !cameraAvailable ? "camera-availability-description" : undefined
+                      }
+                    >
+                      {cameraOn ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+                      <span className="sr-only">{cameraLabel}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent id="camera-availability-description">
+                  {cameraAvailable ? cameraLabel : "Câmera não disponível neste dispositivo"}
+                </TooltipContent>
+              </Tooltip>
               {cameraOn && cameraDevices.length > 1 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -455,17 +468,16 @@ export function VoiceCallView({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent side="top" align="center">
-                    {cameraDevices.map((device) => (
-                      <DropdownMenuItem
-                        key={device.deviceId}
-                        onSelect={() => onSelectCameraDevice(device.deviceId)}
-                      >
-                        <Check
-                          className={`h-4 w-4 ${device.deviceId === activeCameraDeviceId ? "opacity-100" : "opacity-0"}`}
-                        />
-                        <span>{device.label}</span>
-                      </DropdownMenuItem>
-                    ))}
+                    <DropdownMenuRadioGroup
+                      value={activeCameraDeviceId ?? ""}
+                      onValueChange={onSelectCameraDevice}
+                    >
+                      {cameraDevices.map((device) => (
+                        <DropdownMenuRadioItem key={device.deviceId} value={device.deviceId}>
+                          {device.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}

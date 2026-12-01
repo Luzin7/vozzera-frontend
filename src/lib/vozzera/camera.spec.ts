@@ -2,14 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   CAMERA_PUBLISH_OPTIONS,
+  cameraSubscriptionDecisions,
   cameraErrorFrom,
   canPublishCamera,
   isMirroredPreview,
   nextCameraDeviceId,
+  nextStageSelection,
   switchCameraDevice,
   videoInputDevices,
   visibleCameraIdentities,
 } from "@/lib/vozzera/camera";
+import { CameraDeviceSwitchFailedError } from "@/lib/vozzera/camera-errors";
 
 function domException(name: string): DOMException {
   return new DOMException("camera", name);
@@ -75,6 +78,64 @@ describe("visibleCameraIdentities", () => {
   });
 });
 
+describe("cameraSubscriptionDecisions", () => {
+  it("enables only remote cameras within the cap", () => {
+    expect(cameraSubscriptionDecisions(participants(8), 6)).toEqual([
+      { identity: "remote-0", enabled: true },
+      { identity: "remote-1", enabled: true },
+      { identity: "remote-2", enabled: true },
+      { identity: "remote-3", enabled: true },
+      { identity: "remote-4", enabled: true },
+      { identity: "remote-5", enabled: true },
+      { identity: "remote-6", enabled: false },
+      { identity: "remote-7", enabled: false },
+    ]);
+  });
+
+  it("releases a slot when an earlier camera turns off", () => {
+    const all = participants(8);
+    all[0] = { ...all[0]!, cameraOn: false };
+
+    expect(cameraSubscriptionDecisions(all, 6).at(-2)).toEqual({
+      identity: "remote-6",
+      enabled: true,
+    });
+  });
+});
+
+describe("nextStageSelection", () => {
+  const stageParticipants = [
+    { identity: "self", isLocal: true, cameraOn: false },
+    { identity: "ana", isLocal: false, cameraOn: true },
+    { identity: "bia", isLocal: false, cameraOn: false },
+  ];
+
+  it("keeps a valid explicit selection", () => {
+    expect(nextStageSelection({ identity: "bia", cameraOn: false }, "bia", stageParticipants)).toBe(
+      "bia",
+    );
+  });
+
+  it("selects a remote camera instead of the local avatar", () => {
+    expect(
+      nextStageSelection({ identity: "self", cameraOn: false }, "self", stageParticipants),
+    ).toBe("ana");
+  });
+
+  it("moves on when the selected camera turns off or leaves", () => {
+    expect(
+      nextStageSelection({ identity: "ana", cameraOn: true }, "ana", [
+        stageParticipants[0]!,
+        { ...stageParticipants[1]!, cameraOn: false },
+        { ...stageParticipants[2]!, cameraOn: true },
+      ]),
+    ).toBe("bia");
+    expect(
+      nextStageSelection({ identity: "ana", cameraOn: true }, "ana", [stageParticipants[0]!]),
+    ).toBe("self");
+  });
+});
+
 describe("camera presentation", () => {
   it("mirrors only the local front camera", () => {
     expect(isMirroredPreview("local", "user")).toBe(true);
@@ -126,8 +187,8 @@ describe("camera devices", () => {
 
   it("rejects a camera switch that LiveKit could not apply", async () => {
     const switchActiveDevice = vi.fn().mockResolvedValue(false);
-    await expect(switchCameraDevice({ switchActiveDevice }, "rear")).rejects.toThrow(
-      "camera switch failed",
+    await expect(switchCameraDevice({ switchActiveDevice }, "rear")).rejects.toBeInstanceOf(
+      CameraDeviceSwitchFailedError,
     );
   });
 });

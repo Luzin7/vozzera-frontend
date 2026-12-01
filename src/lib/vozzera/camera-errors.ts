@@ -1,7 +1,14 @@
 export type CameraErrorKind = "denied" | "no-device" | "busy" | "unsupported" | "publish-failed";
 
-export const CAMERA_UNSUPPORTED_TEXT = "Texto pendente para câmera não suportada.";
+export const CAMERA_UNSUPPORTED_TEXT = "Seu navegador não oferece suporte ao uso da câmera.";
 export const CAMERA_SWITCH_TEXT = "Trocar câmera";
+
+export class CameraDeviceSwitchFailedError extends Error {
+  constructor() {
+    super("Não consegui trocar a câmera.");
+    this.name = "CameraDeviceSwitchFailedError";
+  }
+}
 
 const CAMERA_ERROR_MESSAGES: Record<CameraErrorKind, string> = {
   denied: "Permita o acesso à câmera no navegador para aparecer no vídeo.",

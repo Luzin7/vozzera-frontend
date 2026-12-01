@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import type { CameraFacingMode } from "@/lib/vozzera/camera";
 
@@ -27,8 +27,6 @@ const OFF_CAMERA_STATE: CameraState = {
 
 const cameraStates = new Map<string, CameraState>();
 const cameraListeners = new Map<string, Set<Listener>>();
-const localPublishingListeners = new Set<Listener>();
-let localCameraPublishing = false;
 
 function listenersFor(identity: string): Set<Listener> {
   const existing = cameraListeners.get(identity);
@@ -79,40 +77,20 @@ export function clearCameraState(identity: string): void {
   emit(cameraListeners.get(identity));
 }
 
-export function setLocalCameraPublishing(publishing: boolean): void {
-  if (localCameraPublishing === publishing) return;
-  localCameraPublishing = publishing;
-  emit(localPublishingListeners);
-}
-
-export function localCameraPublishingSnapshot(): boolean {
-  return localCameraPublishing;
-}
-
-export function subscribeLocalCameraPublishing(listener: Listener): () => void {
-  localPublishingListeners.add(listener);
-  return () => localPublishingListeners.delete(listener);
-}
-
 export function resetCameraStore(): void {
   const identities = [...cameraStates.keys()];
   cameraStates.clear();
   for (const identity of identities) emit(cameraListeners.get(identity));
-  setLocalCameraPublishing(false);
 }
 
 export function useCameraState(identity: string): CameraState {
+  const subscribe = useMemo(
+    () => (listener: Listener) => subscribeCameraState(identity, listener),
+    [identity],
+  );
   return useSyncExternalStore(
-    (listener) => subscribeCameraState(identity, listener),
+    subscribe,
     () => cameraStateFor(identity),
     () => OFF_CAMERA_STATE,
-  );
-}
-
-export function useLocalCameraPublishing(): boolean {
-  return useSyncExternalStore(
-    subscribeLocalCameraPublishing,
-    localCameraPublishingSnapshot,
-    () => false,
   );
 }

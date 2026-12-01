@@ -8,8 +8,9 @@ import {
 } from "@/lib/vozzera/camera-errors";
 
 describe("cameraErrorMessageFor", () => {
-  it("exposes the pending switch label from the issue", () => {
+  it("exposes the approved camera copy", () => {
     expect(CAMERA_SWITCH_TEXT).toBe("Trocar câmera");
+    expect(CAMERA_UNSUPPORTED_TEXT).toBe("Seu navegador não oferece suporte ao uso da câmera.");
   });
 
   it.each<[CameraErrorKind, string]>([

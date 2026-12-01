@@ -3,12 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cameraStateFor,
   clearCameraState,
-  localCameraPublishingSnapshot,
   resetCameraStore,
   setCameraState,
-  setLocalCameraPublishing,
   subscribeCameraState,
-  subscribeLocalCameraPublishing,
 } from "@/lib/vozzera/camera-store";
 
 describe("camera store", () => {
@@ -42,17 +39,5 @@ describe("camera store", () => {
     clearCameraState("ana");
 
     expect(cameraStateFor("ana")).toBe(cameraStateFor("unknown"));
-  });
-
-  it("tracks local publishing independently", () => {
-    const listener = vi.fn();
-    const unsubscribe = subscribeLocalCameraPublishing(listener);
-
-    setLocalCameraPublishing(true);
-    setLocalCameraPublishing(true);
-
-    expect(localCameraPublishingSnapshot()).toBe(true);
-    expect(listener).toHaveBeenCalledOnce();
-    unsubscribe();
   });
 });
