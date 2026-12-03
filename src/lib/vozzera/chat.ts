@@ -1,3 +1,4 @@
+import type { LiveProfiles } from "@/lib/vozzera/live-profiles";
 import type { ChatMessage, OutboundEvent, Room, VoiceParticipant } from "@/lib/vozzera/types";
 import {
   KNOWN_OUTBOUND_TYPES,
@@ -276,19 +277,38 @@ export function removeRoom<T>(state: Record<string, T>, roomId: string): Record<
 
 export type VoicePresence = Record<string, VoiceParticipant[]>;
 
+export function shouldNotifyRoomMessage(
+  room: Room | undefined,
+  presence: VoicePresence,
+  userId: string | null,
+): boolean {
+  if (!room) return false;
+  if (!room.has_voice) return true;
+  return userId !== null && (presence[room.id] ?? []).some((user) => user.user_id === userId);
+}
+
 export function updateVoicePresence(
   presence: VoicePresence,
   event: Extract<OutboundEvent, { participants: VoiceParticipant[] }>,
 ): VoicePresence {
-  const participants = Array.from(
-    new Map(event.participants.map((participant) => [participant.user_id, participant])).values(),
-  );
+  const byUser = new Map<string, VoiceParticipant>();
+  for (const participant of event.participants) {
+    const previous = byUser.get(participant.user_id);
+    if (!previous?.streaming || participant.streaming) {
+      byUser.set(participant.user_id, participant);
+    }
+  }
+  const participants = Array.from(byUser.values());
 
   if (participants.length === 0) return removeRoom(presence, event.room_id);
   return { ...presence, [event.room_id]: participants };
 }
 
-export type OnlineUser = { userId: string; username: string; online: boolean };
+export type OnlineUser = {
+  userId: string;
+  username: string;
+  online: boolean;
+};
 export type OnlineUsers = Record<string, OnlineUser>;
 
 type UserIdentity = Omit<OnlineUser, "online">;
@@ -309,7 +329,11 @@ export function removeOnlineUser(
   if (current && !current.online) return users;
   return {
     ...users,
-    [userId]: { userId, username: current?.username ?? username ?? "Usuário", online: false },
+    [userId]: {
+      userId,
+      username: current?.username ?? username ?? "Usuário",
+      online: false,
+    },
   };
 }
 
@@ -426,12 +450,19 @@ export function expireTypingUsers(users: TypingUsers, now: number): TypingUsers 
   return next;
 }
 
-export function typingIndicatorText(users: TypingUser[]): string | null {
-  const [first, second] = users;
+function typingName(user: TypingUser, profiles: LiveProfiles): string {
+  return profiles[user.userId]?.displayName.trim() || user.username;
+}
+
+export function typingIndicatorText(
+  users: TypingUser[],
+  profiles: LiveProfiles = {},
+): string | null {
+  const [first, second] = users.map((user) => typingName(user, profiles));
   if (!first) return null;
-  if (!second) return `${first.username} está digitando...`;
-  if (users.length === 2) return `${first.username} e ${second.username} estão digitando...`;
-  return "Várias pessoas estão digitando ao mesmo tempo...";
+  if (!second) return `${first} está digitando`;
+  if (users.length === 2) return `${first} e ${second} estão digitando`;
+  return "Várias pessoas estão digitando";
 }
 
 export function removeTypingUser(users: TypingUsers, roomId: string, userId: string): TypingUsers {

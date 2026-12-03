@@ -8,6 +8,7 @@ import {
   deleteRoom as deleteRoomApi,
   getCurrentUser,
   getPresence,
+  getUserProfile,
   isUnauthorized,
   listMessages,
   listRooms,
@@ -20,6 +21,7 @@ import {
 import {
   appendMessage,
   addOnlineUser,
+  backoffDelay,
   clearActiveRoomId,
   clearUnread,
   createTypingAnnouncer,
@@ -31,6 +33,7 @@ import {
   removeOnlineUser,
   removeRoom,
   removeTypingUser,
+  shouldNotifyRoomMessage,
   replaceOnlineUsers,
   totalUnread,
   TYPING_EXPIRY_TICK_MS,
@@ -46,6 +49,16 @@ import type { CallSessions } from "@/lib/vozzera/call-session";
 import { applyAwaySnapshot, createAwayConfirmation } from "@/lib/vozzera/away";
 import type { AwayPresence } from "@/lib/vozzera/away";
 import type { OnlineUsers, TypingUsers, VoicePresence } from "@/lib/vozzera/chat";
+import {
+  applyProfileUpdate,
+  applyProfileUpdates,
+  createProfileJournal,
+  fetchPageWithLiveProfiles,
+  profileUpdateFromUser,
+  updateMessageProfiles,
+  updateMessageProfilesWith,
+} from "@/lib/vozzera/live-profiles";
+import type { LiveProfiles, ProfileChanges } from "@/lib/vozzera/live-profiles";
 import {
   canNotify,
   initialNotificationsEnabled,
@@ -76,6 +89,8 @@ import {
 import type { HistoryStatuses, OlderHistories } from "@/lib/vozzera/chat-history";
 import { createDraftStore } from "@/lib/vozzera/message-display";
 import { canManageRooms, canModerateMessages, canSeeRoom } from "@/lib/vozzera/permissions";
+import { createOnlineProfileLoader } from "@/lib/vozzera/online-profile-loader";
+import { addUnknownPresenceUsers, resyncPresence } from "@/lib/vozzera/presence-resync";
 import { isSessionRejected } from "@/lib/vozzera/session";
 import type {
   AwayEndedReason,
@@ -90,6 +105,8 @@ import { useAuth } from "@/lib/vozzera/useAuth";
 import { useSocket } from "@/lib/vozzera/useSocket";
 
 const HISTORY_PAGE_SIZE = 50;
+const PRESENCE_FETCH_TIMEOUT_MS = 10_000;
+const ONLINE_PROFILE_TIMEOUT_MS = 5000;
 
 export type AwayEndedEventReason = AwayEndedReason | "snapshot_absent";
 
@@ -122,6 +139,7 @@ export function useChat(options?: ChatOptions) {
   const [awayPresence, setAwayPresence] = useState<AwayPresence>({});
   const [callSessions, setCallSessions] = useState<CallSessions>({});
   const [onlineUsers, setOnlineUsers] = useState<OnlineUsers>({});
+  const [profiles, setProfiles] = useState<LiveProfiles>({});
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
     if (typeof localStorage === "undefined") return false;
     return initialNotificationsEnabled(localStorage);
@@ -148,12 +166,31 @@ export function useChat(options?: ChatOptions) {
   const deletedMessageIdsRef = useRef(new Set<string>());
   const liveEditsRef = useRef(createLiveEditTracker());
   const recentRoomIdsRef = useRef<string[]>([]);
+  const profileJournalRef = useRef(createProfileJournal());
+  const presenceResyncRef = useRef(0);
+  const mountedRef = useRef(false);
+  const profilesRef = useRef(profiles);
   const drafts = useMemo(() => createDraftStore(), []);
+  const onlineProfiles = useMemo(
+    () =>
+      createOnlineProfileLoader({
+        fetchProfile: getUserProfile,
+        isKnown: (userId) => profilesRef.current[userId] !== undefined,
+        apply: (profile) =>
+          setProfiles((prev) => {
+            if (prev[profile.id]) return prev;
+            return applyProfileUpdate(prev, profileUpdateFromUser(profile));
+          }),
+        timeoutMs: ONLINE_PROFILE_TIMEOUT_MS,
+      }),
+    [],
+  );
 
   onAwayEndedRef.current = options?.onAwayEnded;
   activeRoomRef.current = activeRoom;
   roomsRef.current = rooms;
   messagesRef.current = messages;
+  profilesRef.current = profiles;
   historyStatusRef.current = historyStatus;
   notificationsEnabledRef.current = notificationsEnabled;
   soundEnabledRef.current = soundEnabled;
@@ -168,7 +205,41 @@ export function useChat(options?: ChatOptions) {
     setAwayPresence(next);
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      onlineProfiles.cancel();
+    };
+  }, [onlineProfiles]);
+
+  const cancelPresenceResync = useCallback(() => {
+    presenceResyncRef.current += 1;
+  }, []);
+
+  const startPresenceResync = useCallback(() => {
+    presenceResyncRef.current += 1;
+    const generation = presenceResyncRef.current;
+
+    void resyncPresence({
+      fetchPresence: () => getPresence(AbortSignal.timeout(PRESENCE_FETCH_TIMEOUT_MS)),
+      journal: profileJournalRef.current,
+      apply: ({ presence, updates }) => {
+        setProfiles((prev) => applyProfileUpdates(prev, updates));
+        setMessages((prev) => updateMessageProfilesWith(prev, updates));
+        setOnlineUsers((prev) => addUnknownPresenceUsers(prev, presence));
+      },
+      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      delayFor: backoffDelay,
+      isCancelled: () => !mountedRef.current || generation !== presenceResyncRef.current,
+      isUnauthorizedError: isUnauthorized,
+      onError: (error) => console.error("Falha ao atualizar a presença:", error),
+    });
+  }, []);
+
   const endSession = useCallback(() => {
+    cancelPresenceResync();
     setBanner(null);
     clearUsername();
     setAuthed(false);
@@ -195,11 +266,21 @@ export function useChat(options?: ChatOptions) {
     commitAwayPresence({});
     awayConfirmationRef.current.reset();
     setOnlineUsers({});
+    onlineProfiles.cancel();
+    setProfiles({});
     selectedInitialRoomRef.current = false;
     clearActiveRoomId(typeof localStorage === "undefined" ? null : localStorage);
     queryClient.removeQueries({ queryKey: ["rooms"] });
     queryClient.removeQueries({ queryKey: ["me"] });
-  }, [clearUsername, commitAwayPresence, commitVoicePresence, drafts, queryClient]);
+  }, [
+    cancelPresenceResync,
+    clearUsername,
+    commitAwayPresence,
+    commitVoicePresence,
+    drafts,
+    onlineProfiles,
+    queryClient,
+  ]);
 
   useEffect(() => {
     setUnauthorizedHandler(endSession);
@@ -220,7 +301,7 @@ export function useChat(options?: ChatOptions) {
           queryFn: getCurrentUser,
           staleTime: 5 * 60_000,
         }),
-        getPresence().catch(() => null),
+        getPresence(AbortSignal.timeout(PRESENCE_FETCH_TIMEOUT_MS)).catch(() => null),
       ]);
       setRooms(nextRooms);
       setUsername(currentUser.username);
@@ -250,7 +331,16 @@ export function useChat(options?: ChatOptions) {
 
         return next;
       });
+      setProfiles((prev) =>
+        applyProfileUpdates(prev, [
+          profileUpdateFromUser(currentUser),
+          ...[...(presence?.online_users ?? []), ...(presence?.offline_users ?? [])].map((user) =>
+            profileUpdateFromUser({ ...user, id: user.user_id }),
+          ),
+        ]),
+      );
       setAuthed(true);
+      if (!presence) startPresenceResync();
     } catch (err) {
       if (isSessionRejected(err)) {
         setAuthed(false);
@@ -260,7 +350,7 @@ export function useChat(options?: ChatOptions) {
       setAuthed(null);
       setSessionUnavailable(true);
     }
-  }, [queryClient, setUsername]);
+  }, [queryClient, setUsername, startPresenceResync]);
 
   const retrySession = useCallback(() => {
     setSessionUnavailable(false);
@@ -351,15 +441,18 @@ export function useChat(options?: ChatOptions) {
         setMessages((prev) => appendMessage(prev, fromEvent(event)));
         setTypingUsers((prev) => removeTypingUser(prev, event.room_id, event.user_id));
 
-        if (event.room_id !== activeRoomRef.current?.id) {
+        const room = roomsRef.current.find((r) => r.id === event.room_id);
+        if (
+          (event.room_id !== activeRoomRef.current?.id ||
+            (typeof document !== "undefined" && document.hidden)) &&
+          shouldNotifyRoomMessage(room, voicePresenceRef.current, currentUserId)
+        ) {
           setUnread((prev) => incrementUnread(prev, event.room_id));
 
           if (
             typeof document !== "undefined" &&
             canNotify(notificationsEnabledRef.current, document.hidden)
           ) {
-            const room = roomsRef.current.find((r) => r.id === event.room_id);
-
             new Notification(`# ${room?.name ?? "Sala"}`, {
               body: `${event.username ?? "Alguém"}: ${event.content ?? ""}`,
             });
@@ -460,10 +553,18 @@ export function useChat(options?: ChatOptions) {
         return;
       }
 
+      if (event.type === "user.profile.updated") {
+        profileJournalRef.current.record(event);
+        setProfiles((prev) => applyProfileUpdate(prev, event));
+        setMessages((prev) => updateMessageProfiles(prev, event));
+        return;
+      }
+
       if (event.type === "user.online") {
         setOnlineUsers((prev) =>
           addOnlineUser(prev, { userId: event.userId, username: event.username }),
         );
+        onlineProfiles.load(event.userId);
         return;
       }
 
@@ -480,7 +581,14 @@ export function useChat(options?: ChatOptions) {
       if (event.type !== "message" || event.room_id === ZERO_UUID) return;
       handleMessageEvent(event);
     },
-    [commitAwayPresence, commitVoicePresence, currentUserId, handleMessageEvent, handleRoomEvent],
+    [
+      commitAwayPresence,
+      commitVoicePresence,
+      currentUserId,
+      handleMessageEvent,
+      handleRoomEvent,
+      onlineProfiles,
+    ],
   );
 
   const {
@@ -490,6 +598,7 @@ export function useChat(options?: ChatOptions) {
     resubscribeRoom,
     sendMessage,
     sendTyping,
+    sendVoiceLeave,
     setAwayIntent,
     dropAwayIntent,
     resendAwayIntent,
@@ -559,27 +668,39 @@ export function useChat(options?: ChatOptions) {
 
   useEffect(() => () => typingAnnouncer.stop(), [typingAnnouncer]);
 
-  const loadHistory = useCallback(async (roomId: string) => {
-    const knownBeforeFetch = new Set((messagesRef.current[roomId] ?? []).map((m) => m.id));
-    const editCheckpoint = liveEditsRef.current.checkpoint();
-    const page = await listMessages(roomId, HISTORY_PAGE_SIZE);
-    olderHistoryRef.current = seedOlderHistory(olderHistoryRef.current, roomId, page.nextBefore);
-    setOlderHistory((prev) => seedOlderHistory(prev, roomId, page.nextBefore));
-    const fetched = page.messages.map((message) => fromHistory(message, roomId));
-    const options = {
-      deletedIds: deletedMessageIdsRef.current,
-      editedDuringFetchIds: liveEditsRef.current.editedSince(editCheckpoint),
-      knownBeforeFetch,
-      pageSize: HISTORY_PAGE_SIZE,
-    };
+  const fetchMessages = useCallback(
+    (roomId: string, before?: string) =>
+      fetchPageWithLiveProfiles({
+        journal: profileJournalRef.current,
+        fetchPage: () => listMessages(roomId, HISTORY_PAGE_SIZE, before),
+      }),
+    [],
+  );
 
-    setMessages((prev) => ({
-      ...prev,
-      [roomId]: mergeHistory(prev[roomId] ?? [], fetched, options),
-    }));
+  const loadHistory = useCallback(
+    async (roomId: string) => {
+      const knownBeforeFetch = new Set((messagesRef.current[roomId] ?? []).map((m) => m.id));
+      const editCheckpoint = liveEditsRef.current.checkpoint();
+      const page = await fetchMessages(roomId);
+      olderHistoryRef.current = seedOlderHistory(olderHistoryRef.current, roomId, page.nextBefore);
+      setOlderHistory((prev) => seedOlderHistory(prev, roomId, page.nextBefore));
+      const fetched = page.messages.map((message) => fromHistory(message, roomId));
+      const options = {
+        deletedIds: deletedMessageIdsRef.current,
+        editedDuringFetchIds: liveEditsRef.current.editedSince(editCheckpoint),
+        knownBeforeFetch,
+        pageSize: HISTORY_PAGE_SIZE,
+      };
 
-    return mergeHistory(messagesRef.current[roomId] ?? [], fetched, options);
-  }, []);
+      setMessages((prev) => ({
+        ...prev,
+        [roomId]: mergeHistory(prev[roomId] ?? [], fetched, options),
+      }));
+
+      return mergeHistory(messagesRef.current[roomId] ?? [], fetched, options);
+    },
+    [fetchMessages],
+  );
 
   const commitOlderHistory = useCallback(
     (roomId: string, patch: Parameters<typeof patchOlderHistory>[2]) => {
@@ -594,7 +715,7 @@ export function useChat(options?: ChatOptions) {
       loadOlderPage({
         roomId,
         getHistories: () => olderHistoryRef.current,
-        fetchPage: (cursor) => listMessages(roomId, HISTORY_PAGE_SIZE, cursor),
+        fetchPage: (cursor) => fetchMessages(roomId, cursor),
         commit: commitOlderHistory,
         applyPage: (page) => {
           const older = page.messages.map((message) => fromHistory(message, roomId));
@@ -612,7 +733,7 @@ export function useChat(options?: ChatOptions) {
           }),
         isUnauthorizedError: isUnauthorized,
       }),
-    [commitOlderHistory],
+    [commitOlderHistory, fetchMessages],
   );
 
   const loadRoomHistory = useCallback(
@@ -692,6 +813,8 @@ export function useChat(options?: ChatOptions) {
     hasOpenedBeforeRef.current = true;
     if (!shouldRefetch) return;
 
+    startPresenceResync();
+
     let cancelled = false;
     const roomIds = roomsToRefetch(
       historyStatusRef.current,
@@ -728,8 +851,9 @@ export function useChat(options?: ChatOptions) {
 
     return () => {
       cancelled = true;
+      cancelPresenceResync();
     };
-  }, [status, loadHistory]);
+  }, [status, loadHistory, startPresenceResync, cancelPresenceResync]);
 
   const dismissUnreadMarker = useCallback((roomId: string) => {
     setUnreadMarker((current) => (current?.roomId === roomId ? null : current));
@@ -833,6 +957,17 @@ export function useChat(options?: ChatOptions) {
 
   const showBanner = useCallback((message: string) => setBanner(message), []);
 
+  const applyOwnProfile = useCallback(
+    (changes: ProfileChanges) => {
+      if (!currentUserId || !username) return;
+      const update = { ...changes, userId: currentUserId, username };
+      profileJournalRef.current.record(update);
+      setProfiles((prev) => applyProfileUpdate(prev, update));
+      setMessages((prev) => updateMessageProfiles(prev, update));
+    },
+    [currentUserId, username],
+  );
+
   const updateEmail = useCallback(
     async (next: string) => {
       const updated = await updateEmailApi(next);
@@ -905,6 +1040,8 @@ export function useChat(options?: ChatOptions) {
     email,
     currentUserId,
     onlineUsers,
+    profiles,
+    applyOwnProfile,
     authed,
     sessionUnavailable,
     retrySession,
@@ -931,6 +1068,7 @@ export function useChat(options?: ChatOptions) {
     setAwayIntent,
     dropAwayIntent,
     resendAwayIntent,
+    sendVoiceLeave,
     socketStatus: status,
     openRoom,
     createRoom,

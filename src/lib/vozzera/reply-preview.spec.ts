@@ -21,4 +21,17 @@ describe("replyPreviewText", () => {
   it("collapses line breaks into a single line", () => {
     expect(replyPreviewText("oi\n  tudo bem")).toBe("oi tudo bem");
   });
+
+  it("drops the markdown markers", () => {
+    expect(replyPreviewText("**resenha** hoje")).toBe("resenha hoje");
+  });
+
+  it("keeps blocks on a single line", () => {
+    expect(replyPreviewText("# Resenha\n- hoje\n- amanhã")).toBe("Resenha hoje amanhã");
+  });
+
+  it("counts the limit on the text without markers", () => {
+    const text = "a".repeat(REPLY_PREVIEW_MAX_LENGTH);
+    expect(replyPreviewText(`**${text}**`)).toBe(text);
+  });
 });

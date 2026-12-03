@@ -16,7 +16,26 @@
     }
   ],
   "next": {
-    "items": []
+    "items": [
+      {
+        "title": "feat(perfil): integra perfil ao design aprovado",
+        "kind": "feat",
+        "pr": 217,
+        "summary": "Deixa o perfil com a sua cara! Escolha sua foto, seu nome de exibição e conte um pouco sobre você. Seu nome de usuário continua lá pra galera te encontrar."
+      },
+      {
+        "title": "feat(chat): adicionar envio de imagens",
+        "kind": "feat",
+        "pr": 216,
+        "summary": "Manda a imagem no chat! Print, meme ou aquela foto que precisava ser compartilhada: escolha no aparelho ou só copie e cole na conversa. Pode mandar até 10 de uma vez!"
+      },
+      {
+        "title": "feat(voice): adicionar câmera às salas de voz",
+        "kind": "feat",
+        "pr": 213,
+        "summary": "A resenha agora tem câmera! Quer ver a reação da galera em tempo real? Agora dá pra ligar a câmera na call, ampliar o vídeo de quem tá com você e trocar entre as câmeras do celular sem interromper o papo."
+      }
+    ]
   },
   "releases": [
     {

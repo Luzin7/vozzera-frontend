@@ -1,5 +1,6 @@
 import {
   Hash,
+  Loader2,
   Lock,
   MessageSquare,
   Mic,
@@ -10,6 +11,8 @@ import {
   Plus,
   Settings,
   Settings2,
+  Video,
+  VideoOff,
   Volume2,
   VolumeX,
   HeadphoneOff,
@@ -26,10 +29,12 @@ import { SpeakingRing } from "@/components/vozzera/SpeakingRing";
 import type { AwayPresence } from "@/lib/vozzera/away";
 import type { CallSessions } from "@/lib/vozzera/call-session";
 import { VoicePresenceList } from "@/components/vozzera/VoicePresenceList";
+import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
+import { RoomRowTooltip } from "@/components/vozzera/RoomRowTooltip";
 import { cn } from "@/lib/utils";
-import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 import { labelWithShortcut } from "@/lib/vozzera/voice-shortcuts";
 import { nextRoomIndex, type VoicePresence } from "@/lib/vozzera/chat";
+import type { LiveProfiles } from "@/lib/vozzera/live-profiles";
 import type { Room } from "@/lib/vozzera/types";
 import type { SocketStatus } from "@/lib/vozzera/useSocket";
 import { useCanShareScreen } from "@/lib/vozzera/use-can-share-screen";
@@ -53,6 +58,8 @@ type Props = {
   settingsRoomId: string | null;
   onOpenSettings: () => void;
   username: string | null;
+  currentUserId?: string | null | undefined;
+  profiles?: LiveProfiles | undefined;
   status: SocketStatus;
   voiceStatus: VoiceStatus;
   voiceRoomId: string | null;
@@ -62,6 +69,8 @@ type Props = {
   callSessions: CallSessions;
   micEnabled: boolean;
   onToggleMic: () => void;
+  cameraOn?: boolean;
+  onToggleCamera?: () => void;
   onLeaveVoice: () => void;
   unread: Record<string, number>;
   volumes: Record<string, number>;
@@ -84,6 +93,10 @@ const statusLabel: Record<SocketStatus, string> = {
   connecting: "conectando",
   closed: "offline",
 };
+
+const STAFF_ONLY_NOTE = "Só para moderação";
+const LEAVE_LABEL = "Sair da chamada";
+const ROW_ACTION_PADDING = ["pr-2", "pr-10", "pr-[4.5rem]"] as const;
 
 const statusColor: Record<SocketStatus, string> = {
   open: "bg-primary",
@@ -115,13 +128,13 @@ function RoomRowActions({
           size="icon"
           variant="ghost"
           className={cn(
-            "h-7 w-7 shrink-0 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground [&_svg]:size-3.5",
+            "h-7 w-7 shrink-0 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground [&_svg]:size-4",
             chatOpen && "text-primary hover:text-primary",
           )}
           onClick={onOpenChat}
         >
           <MessageSquare />
-          <span className="sr-only">Chat da call {room.name}</span>
+          <span className="sr-only">Chat da chamada {room.name}</span>
         </Button>
       )}
       {canManageRooms && (
@@ -129,7 +142,7 @@ function RoomRowActions({
           size="icon"
           variant="ghost"
           className={cn(
-            "h-7 w-7 shrink-0 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground [&_svg]:size-3.5",
+            "h-7 w-7 shrink-0 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground [&_svg]:size-4",
             settingsOpen && "text-primary hover:text-primary",
           )}
           onClick={onOpenSettings}
@@ -163,7 +176,7 @@ function VoiceControlButton({
             size="icon"
             variant="ghost"
             className={cn(
-              "h-11 w-11 md:h-7 md:w-7",
+              "h-11 w-11 md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5",
               active && "text-destructive hover:text-destructive",
             )}
             onClick={onClick}
@@ -195,6 +208,8 @@ export const RoomSidebar = memo(function RoomSidebar({
   settingsRoomId,
   onOpenSettings,
   username,
+  currentUserId,
+  profiles = {},
   status,
   voiceStatus,
   voiceRoomId,
@@ -204,6 +219,8 @@ export const RoomSidebar = memo(function RoomSidebar({
   callSessions,
   micEnabled,
   onToggleMic,
+  cameraOn = false,
+  onToggleCamera,
   onLeaveVoice,
   unread,
   volumes,
@@ -225,6 +242,7 @@ export const RoomSidebar = memo(function RoomSidebar({
   const textRooms = rooms.filter((r) => !r.has_voice);
   const voiceRooms = rooms.filter((r) => r.has_voice);
   const currentVoiceRoom = voiceRooms.find((r) => r.id === voiceRoomId) ?? null;
+  const showCallPanel = voiceStatus !== "idle" && voiceRoomId !== visibleVoiceRoomId;
 
   const focusRoom = (event: KeyboardEvent<HTMLButtonElement>, group: string) => {
     const buttons = Array.from(
@@ -245,23 +263,26 @@ export const RoomSidebar = memo(function RoomSidebar({
         className={cn("flex w-60 shrink-0 flex-col border-r border-border bg-sidebar", className)}
       >
         <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 pr-16 md:pr-4">
-          <span className="font-semibold tracking-tight text-sidebar-foreground">Vozzera</span>
+          <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-sidebar-foreground">
+            <img src="/icons/glyph.svg" alt="" className="h-7 w-7" />
+            <span>Vozzera</span>
+          </span>
         </div>
         <nav className="flex-1 space-y-5 overflow-y-auto p-2">
           <section>
             <Skeleton className="mb-2 ml-2 mt-1 h-3 w-14" />
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="mb-1.5 h-9 w-full" />
+              <Skeleton key={i} className="mb-1.5 h-8 w-full" />
             ))}
           </section>
           <section>
             <Skeleton className="mb-2 ml-2 mt-1 h-3 w-14" />
-            <Skeleton className="mb-1.5 h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
+            <Skeleton className="mb-1.5 h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
           </section>
           <section>
             <Skeleton className="mb-2 ml-2 mt-1 h-3 w-14" />
-            <Skeleton className="mb-1.5 h-9 w-full" />
+            <Skeleton className="mb-1.5 h-8 w-full" />
           </section>
         </nav>
         <div className="border-t border-sidebar-border p-3">
@@ -270,7 +291,7 @@ export const RoomSidebar = memo(function RoomSidebar({
               <Skeleton className="h-3.5 w-24" />
               <Skeleton className="h-3 w-16" />
             </div>
-            <Skeleton className="h-7 w-7 rounded-md" />
+            <Skeleton className="h-8 w-8 rounded-md" />
           </div>
         </div>
       </aside>
@@ -283,12 +304,15 @@ export const RoomSidebar = memo(function RoomSidebar({
       className={cn("flex w-60 shrink-0 flex-col border-r border-border bg-sidebar", className)}
     >
       <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 pr-16 md:pr-4">
-        <span className="font-semibold tracking-tight text-sidebar-foreground">Vozzera</span>
+        <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-sidebar-foreground">
+          <img src="/icons/glyph.svg" alt="" className="h-7 w-7" />
+          <span>Vozzera</span>
+        </span>
         {canManageRooms && (
           <Button
             size="icon"
             variant="ghost"
-            className="h-11 w-11 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground md:h-7 md:w-7"
+            className="h-11 w-11 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
             onClick={onCreateRoom}
           >
             <Plus />
@@ -299,45 +323,48 @@ export const RoomSidebar = memo(function RoomSidebar({
 
       <nav className="flex-1 space-y-5 overflow-y-auto p-2">
         <section>
-          <h2 className="px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Texto
-          </h2>
+          <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground">Texto</h2>
           {textRooms.length === 0 && (
             <p className="px-2 py-1 text-xs text-muted-foreground">Nenhuma sala ainda.</p>
           )}
           {textRooms.map((room) => (
             <div key={room.id} className="group relative rounded-md py-0.5">
-              <Button
-                variant="ghost"
-                data-room-nav="text"
-                onClick={() => onSelectRoom(room)}
-                onKeyDown={(event) => focusRoom(event, "text")}
-                className={`flex min-h-11 w-full min-w-0 justify-start gap-2 rounded-md py-1.5 pl-2 pr-12 text-sm transition-colors md:min-h-0 md:pr-10 ${
-                  room.id === activeRoomId
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                }`}
-              >
-                <Hash className="h-4 w-4 shrink-0 opacity-70" />
-                <span
-                  className={
-                    unread[room.id] ? "truncate font-semibold text-sidebar-foreground" : "truncate"
-                  }
+              <RoomRowTooltip name={room.name} note={room.staff_only ? STAFF_ONLY_NOTE : undefined}>
+                <Button
+                  variant="ghost"
+                  data-room-nav="text"
+                  onClick={() => onSelectRoom(room)}
+                  onKeyDown={(event) => focusRoom(event, "text")}
+                  className={`flex min-h-11 w-full min-w-0 justify-start gap-2 rounded-md py-1 pl-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 [&_svg]:size-4.5 ${ROW_ACTION_PADDING[Number(canManageRooms)]} ${
+                    room.id === activeRoomId
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                  }`}
                 >
-                  {room.name}
-                </span>
-                {room.staff_only && (
-                  <span className="inline-flex shrink-0" title="Só para moderação">
-                    <Lock aria-hidden="true" className="h-3 w-3 text-muted-foreground" />
-                    <span className="sr-only">Só para moderação</span>
+                  <Hash className="opacity-70" />
+                  <span
+                    data-room-name=""
+                    className={
+                      unread[room.id]
+                        ? "truncate font-semibold text-sidebar-foreground"
+                        : "truncate"
+                    }
+                  >
+                    {room.name}
                   </span>
-                )}
-                {unread[room.id] ? (
-                  <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-                    {unread[room.id]}
-                  </span>
-                ) : null}
-              </Button>
+                  {room.staff_only && (
+                    <span className="inline-flex shrink-0">
+                      <Lock aria-hidden="true" className="size-3! text-muted-foreground" />
+                      <span className="sr-only">{STAFF_ONLY_NOTE}</span>
+                    </span>
+                  )}
+                  {unread[room.id] ? (
+                    <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground">
+                      {unread[room.id]}
+                    </span>
+                  ) : null}
+                </Button>
+              </RoomRowTooltip>
               {canManageRooms && (
                 <RoomRowActions
                   room={room}
@@ -353,58 +380,69 @@ export const RoomSidebar = memo(function RoomSidebar({
         </section>
 
         <section>
-          <h2 className="px-2 py-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Voz
-          </h2>
+          <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground">Voz</h2>
           {voiceRooms.length === 0 && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">Nenhum canal de voz.</p>
+            <p className="px-2 py-1 text-xs text-muted-foreground">Nenhuma sala de voz.</p>
           )}
           {voiceRooms.map((room) => {
             const isConnected = room.id === voiceRoomId;
             const isSelected = room.id === visibleVoiceRoomId;
             const onlineParticipants = voicePresence[room.id] ?? [];
             const awayEntries = awayPresence[room.id] ?? [];
+            const actionCount = Number(isConnected) + Number(canManageRooms);
+            const isConnecting = isConnected && voiceStatus === "connecting";
             return (
               <div key={room.id} className="group flex flex-col rounded-md py-0.5">
                 <div className="relative">
-                  <Button
-                    variant="ghost"
-                    data-room-nav="voice"
-                    onClick={() => onSelectVoiceRoom(room)}
-                    onKeyDown={(event) => focusRoom(event, "voice")}
-                    className={`flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-md py-1.5 pl-2 pr-16 text-sm transition-colors md:min-h-0 md:pr-14 ${
-                      isSelected
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                    }`}
+                  <RoomRowTooltip
+                    name={room.name}
+                    note={room.staff_only ? STAFF_ONLY_NOTE : undefined}
                   >
-                    <Volume2 className="h-4 w-4 shrink-0 opacity-70" />
-                    <span className="truncate">{room.name}</span>
-                    {room.staff_only && (
-                      <span className="inline-flex shrink-0" title="Só para moderação">
-                        <Lock aria-hidden="true" className="h-3 w-3 text-muted-foreground" />
-                        <span className="sr-only">Só para moderação</span>
+                    <Button
+                      variant="ghost"
+                      data-room-nav="voice"
+                      onClick={() => onSelectVoiceRoom(room)}
+                      onKeyDown={(event) => focusRoom(event, "voice")}
+                      className={`flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-md py-1 pl-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 [&_svg]:size-4.5 ${ROW_ACTION_PADDING[actionCount]} ${
+                        isSelected
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                      }`}
+                    >
+                      <Volume2 className="opacity-70" />
+                      <span data-room-name="" className="truncate">
+                        {room.name}
                       </span>
-                    )}
-                    <span className="ml-auto flex shrink-0 items-center gap-1">
-                      {onlineParticipants.length > 0 && (
-                        <CallDuration
-                          startedAt={callSessions[room.id] ?? null}
-                          className="min-w-[7ch] text-right text-[10px] tabular-nums text-muted-foreground"
-                        />
-                      )}
-                      {unread[room.id] ? (
-                        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-                          {unread[room.id]}
-                        </span>
-                      ) : null}
-                      {isConnected && voiceStatus === "connecting" && (
-                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                          conectando…
+                      {room.staff_only && (
+                        <span className="inline-flex shrink-0">
+                          <Lock aria-hidden="true" className="size-3! text-muted-foreground" />
+                          <span className="sr-only">{STAFF_ONLY_NOTE}</span>
                         </span>
                       )}
-                    </span>
-                  </Button>
+                      <span className="ml-auto flex shrink-0 items-center gap-1">
+                        {onlineParticipants.length > 0 && !isConnecting && (
+                          <CallDuration
+                            startedAt={callSessions[room.id] ?? null}
+                            className="min-w-[7ch] text-right text-[11px] tabular-nums text-muted-foreground"
+                          />
+                        )}
+                        {unread[room.id] ? (
+                          <span className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground">
+                            {unread[room.id]}
+                          </span>
+                        ) : null}
+                        {isConnecting && (
+                          <span className="inline-flex shrink-0 text-muted-foreground">
+                            <Loader2
+                              aria-hidden="true"
+                              className="size-4! animate-spin motion-reduce:animate-none"
+                            />
+                            <span className="sr-only">Conectando…</span>
+                          </span>
+                        )}
+                      </span>
+                    </Button>
+                  </RoomRowTooltip>
                   {(isConnected || canManageRooms) && (
                     <RoomRowActions
                       room={room}
@@ -419,8 +457,9 @@ export const RoomSidebar = memo(function RoomSidebar({
                 </div>
 
                 {isConnected && voiceStatus === "connected" && voiceParticipants.length > 0 && (
-                  <ul className="mb-1 ml-8 mt-1.5 space-y-2">
-                    {voiceParticipants.map(({ identity, name, isLocal }) => {
+                  <ul className="mb-1 ml-8 mt-1 space-y-2">
+                    {voiceParticipants.map(({ identity, name, isLocal, cameraOn }) => {
+                      const displayName = profiles[identity]?.displayName || name;
                       const isMuted = isParticipantMuted({
                         identity,
                         isLocal,
@@ -429,7 +468,11 @@ export const RoomSidebar = memo(function RoomSidebar({
                       });
                       const isStreaming = isLocal
                         ? screenShareEnabled
-                        : screenShares.some((share) => share.identity === identity);
+                        : screenShares.some((share) => share.identity === identity) ||
+                          onlineParticipants.some(
+                            (participant) =>
+                              participant.user_id === identity && participant.streaming,
+                          );
                       const isLocalMuted = !isLocal && volumes[identity] === 0;
                       const isLocallyInaudible = isParticipantLocallyInaudible(
                         isLocal,
@@ -439,45 +482,67 @@ export const RoomSidebar = memo(function RoomSidebar({
                         !isLocal && screenShareVolumes[identity] === 0;
 
                       const row = (
-                        <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="flex min-w-0 items-center gap-2">
                           <SpeakingRing
                             identity={identity}
-                            baseClassName={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-semibold ring-offset-sidebar transition-[box-shadow] duration-150 motion-reduce:transition-none ${avatarColorClass(name)}`}
+                            baseClassName="flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-offset-sidebar transition-[box-shadow] duration-150 motion-reduce:transition-none"
                             speakingClassName="ring-2 ring-primary ring-offset-2"
                             idleClassName="ring-0 ring-offset-0"
                           >
-                            {initials(name)}
+                            <ProfileAvatar
+                              username={name}
+                              avatarURL={profiles[identity]?.avatarURL}
+                              className="h-6 w-6 rounded-md text-[10px]"
+                            />
                           </SpeakingRing>
-                          <span className="truncate">{name}</span>
-                          {isMuted && <MicOff className="h-3 w-3 shrink-0 text-destructive" />}
+                          <span className="truncate">{displayName}</span>
+                          {isMuted && <MicOff className="h-4 w-4 shrink-0 text-destructive" />}
                           {((isLocal && deafen) || deafenedParticipants[identity]) && (
                             <HeadphoneOff
                               aria-label={
-                                isLocal ? "Você está no mudo total" : `${name} está no mudo total`
+                                isLocal
+                                  ? "Você está no mudo total"
+                                  : `${displayName} está no mudo total`
                               }
-                              className="h-3 w-3 shrink-0 text-muted-foreground"
+                              className="h-4 w-4 shrink-0 text-muted-foreground"
                             />
                           )}
-                          {isStreaming && <MonitorUp className="h-3 w-3 shrink-0 text-primary" />}
+                          {isStreaming && <MonitorUp className="h-4 w-4 shrink-0 text-primary" />}
+                          {cameraOn && (
+                            <Video
+                              aria-label={
+                                isLocal
+                                  ? "Sua câmera está ligada"
+                                  : `${name} está com a câmera ligada`
+                              }
+                              className="h-3 w-3 shrink-0 text-primary"
+                            />
+                          )}
                           {isLocallyInaudible && (
-                            <span className="inline-flex shrink-0" title="Silenciado para você">
-                              <VolumeX
-                                aria-hidden="true"
-                                className="h-3 w-3 text-muted-foreground"
-                              />
-                              <span className="sr-only">Silenciado para você</span>
-                            </span>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="inline-flex shrink-0">
+                                  <VolumeX
+                                    aria-hidden="true"
+                                    className="h-4 w-4 text-muted-foreground"
+                                  />
+                                  <span className="sr-only">Silenciado para você</span>
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>Silenciado para você</TooltipContent>
+                            </Tooltip>
                           )}
                         </span>
                       );
 
                       return (
-                        <li key={identity} className="text-xs text-muted-foreground">
+                        <li key={identity} className="text-sm text-muted-foreground">
                           {isLocal ? (
                             row
                           ) : (
                             <ParticipantMenu
-                              name={name}
+                              name={displayName}
+                              username={profiles[identity]?.username ?? name}
                               volume={volumes[identity] ?? 1}
                               screenShareVolume={screenShareVolumes[identity] ?? 1}
                               locallyMuted={isLocalMuted}
@@ -506,13 +571,18 @@ export const RoomSidebar = memo(function RoomSidebar({
                 {isConnected && voiceStatus === "connected" && voiceParticipants.length > 0 ? (
                   <VoicePresenceList
                     participants={[]}
+                    profiles={profiles}
                     away={awayEntries.filter(
                       (entry) =>
                         !voiceParticipants.some(({ identity }) => identity === entry.userId),
                     )}
                   />
                 ) : (
-                  <VoicePresenceList participants={onlineParticipants} away={awayEntries} />
+                  <VoicePresenceList
+                    participants={onlineParticipants}
+                    away={awayEntries}
+                    profiles={profiles}
+                  />
                 )}
               </div>
             );
@@ -520,8 +590,8 @@ export const RoomSidebar = memo(function RoomSidebar({
         </section>
       </nav>
 
-      {currentVoiceRoom && voiceStatus !== "idle" && (
-        <div className="border-t border-sidebar-border px-2 py-2 sm:px-3">
+      {currentVoiceRoom && showCallPanel && (
+        <div className="border-t border-sidebar-border px-2 py-2">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-primary">
@@ -537,15 +607,11 @@ export const RoomSidebar = memo(function RoomSidebar({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-11 w-11 md:h-7 md:w-7"
+                        className="h-11 w-11 md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
                         onClick={onToggleScreenShare}
                         disabled={voiceStatus !== "connected" || !canShare}
                       >
-                        {screenShareEnabled ? (
-                          <MonitorX className="h-4 w-4" />
-                        ) : (
-                          <MonitorUp className="h-4 w-4" />
-                        )}
+                        {screenShareEnabled ? <MonitorX /> : <MonitorUp />}
                         <span className="sr-only">
                           {screenShareEnabled ? "Parar de compartilhar tela" : "Compartilhar tela"}
                         </span>
@@ -570,7 +636,7 @@ export const RoomSidebar = memo(function RoomSidebar({
                 disabled={voiceStatus !== "connected"}
                 onClick={onToggleDeafen}
               >
-                {deafen ? <HeadphoneOff className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
+                {deafen ? <HeadphoneOff /> : <Headphones />}
               </VoiceControlButton>
               <VoiceControlButton
                 label={labelWithShortcut(micEnabled ? "Mutar" : "Desmutar", "toggle-mic")}
@@ -578,17 +644,32 @@ export const RoomSidebar = memo(function RoomSidebar({
                 disabled={voiceStatus !== "connected"}
                 onClick={onToggleMic}
               >
-                {micEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                {micEnabled ? <Mic /> : <MicOff />}
               </VoiceControlButton>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-11 w-11 md:h-7 md:w-7"
-                onClick={onLeaveVoice}
-              >
-                <PhoneOff className="h-4 w-4" />
-                <span className="sr-only">Sair do canal de voz</span>
-              </Button>
+              {cameraOn && onToggleCamera && (
+                <VoiceControlButton
+                  label="Desligar câmera"
+                  active
+                  disabled={voiceStatus !== "connected"}
+                  onClick={onToggleCamera}
+                >
+                  <VideoOff className="h-4 w-4" />
+                </VoiceControlButton>
+              )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="destructive"
+                    className="ml-1 h-11 w-11 md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
+                    onClick={onLeaveVoice}
+                  >
+                    <PhoneOff />
+                    <span className="sr-only">{LEAVE_LABEL}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{LEAVE_LABEL}</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         </div>
@@ -596,19 +677,26 @@ export const RoomSidebar = memo(function RoomSidebar({
 
       <div className="border-t border-sidebar-border p-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-sidebar-foreground">
-              {username ?? "você"}
-            </p>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className={`inline-block h-1.5 w-1.5 rounded-full ${statusColor[status]}`} />
-              {statusLabel[status]}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <ProfileAvatar
+              username={username ?? "você"}
+              avatarURL={currentUserId ? profiles[currentUserId]?.avatarURL : undefined}
+              className="h-8 w-8 shrink-0 rounded-lg text-xs"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-medium text-sidebar-foreground">
+                {(currentUserId && profiles[currentUserId]?.displayName) || username || "você"}
+              </p>
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className={`inline-block h-2 w-2 rounded-full ${statusColor[status]}`} />
+                {statusLabel[status]}
+              </p>
+            </div>
           </div>
           <Button
             size="icon"
             variant="ghost"
-            className="h-11 w-11 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground md:h-7 md:w-7"
+            className="h-11 w-11 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
             onClick={onOpenSettings}
           >
             <Settings2 />

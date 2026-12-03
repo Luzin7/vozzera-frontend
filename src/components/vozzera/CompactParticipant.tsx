@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { HeadphoneOff, MicOff, VolumeX } from "lucide-react";
+import { HeadphoneOff, MicOff, Video, VolumeX } from "lucide-react";
 
 import { ConnectionQualityBadge } from "@/components/vozzera/ConnectionQualityBadge";
 import { ParticipantMenu } from "@/components/vozzera/ParticipantMenu";
@@ -10,8 +10,10 @@ import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 export type CompactParticipantProps = {
   identity: string;
   name: string;
+  username?: string | undefined;
   isLocal: boolean;
   isAway: boolean;
+  cameraOn?: boolean;
   isMuted: boolean;
   isDeafened: boolean;
   isLocallyInaudible: boolean;
@@ -66,8 +68,10 @@ function CompactAvatar({
 export const CompactParticipant = memo(function CompactParticipant({
   identity,
   name,
+  username,
   isLocal,
   isAway,
+  cameraOn,
   isMuted,
   isDeafened,
   isLocallyInaudible,
@@ -91,6 +95,7 @@ export const CompactParticipant = memo(function CompactParticipant({
       {hasVolumeMenu && (
         <ParticipantMenu
           name={name}
+          username={username ?? name}
           volume={volume}
           screenShareVolume={screenShareVolume}
           locallyMuted={volume === 0}
@@ -113,6 +118,12 @@ export const CompactParticipant = memo(function CompactParticipant({
           <span className="pointer-events-auto flex">
             <ConnectionQualityBadge quality={quality} />
           </span>
+          {cameraOn && (
+            <Video
+              aria-label={isLocal ? "Sua câmera está ligada" : `${name} está com a câmera ligada`}
+              className="h-3.5 w-3.5 text-primary"
+            />
+          )}
           {isMuted && <MicOff aria-label="Mic mutado" className="h-3.5 w-3.5 text-destructive" />}
           {isDeafened && (
             <HeadphoneOff

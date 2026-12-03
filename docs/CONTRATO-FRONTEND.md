@@ -92,11 +92,21 @@ Contrato que o front assume sobre o backend Go. Versão atualizada a partir do c
 
 ```jsonc
 // response 200
-{ "id": "string", "username": "string", "role": "user" | "mod" | "admin", "email": "string" }
+{ "id": "string", "username": "string", "role": "user" | "mod" | "admin", "email": "string", "display_name": "string", "bio": "string", "status_text": "string", "avatar_url": "string" }
 ```
 
 - `role` controla as ações administrativas da UI; apenas `mod` e `admin` podem criar, editar ou apagar salas.
 - `email` termina em `@legacy.local` quando a conta é legada e ainda não tem email real — o front bloqueia o app até cadastrar um (tela pós-login).
+- Nome de exibição vazio usa o nome de usuário. A foto vazia usa as iniciais.
+
+### Perfil e avatar
+
+- `PATCH /api/me` aceita `display_name` (até 32 caracteres), `bio` (até 160) e `status_text` (até 60); campos omitidos são preservados. O nome de usuário não pode ser alterado. A atualização de email é feita em uma requisição separada.
+- `display_name` igual ao nome de usuário de **outra** conta é rejeitado com `422` e corpo `text/plain` `Esse nome pertence a outra pessoa. Escolha outro.`; o código estável vem no header `X-Error-Code: display_name_taken` (exposto via CORS). A comparação ignora maiúsculas, acentos e espaços nas pontas (`Ána` colide com o usuário `ana`). Usar o próprio nome de usuário é permitido, e nomes de exibição repetidos entre contas continuam permitidos. A checagem não é atômica com o cadastro: um usuário criado logo depois pode ficar com o mesmo nome.
+- Tempo real: depois que `PATCH /api/me` (perfil), `POST /api/me/avatar` e `DELETE /api/me/avatar` gravam com sucesso, o servidor envia `user.profile.updated` no tópico `__presence__` para todos os clientes WebSocket conectados, inclusive o autor. O evento traz o perfil atual completo (`user_id`, `username`, `display_name`, `bio`, `status_text`, `avatar_url`; `bio` vazia quando não definida), não só os campos alterados. Requisição que falha, `PATCH` sem nenhuma alteração de valor e `DELETE` de avatar já vazio não publicam nada. A publicação é best-effort: se falhar, a resposta HTTP continua de sucesso.
+- `GET /api/users/<id>/profile` exige sessão e retorna `id`, `username`, `display_name`, `bio`, `status_text` e `avatar_url`, sem email.
+- `POST /api/me/avatar` recebe `multipart/form-data`, campo `file`, em PNG, JPEG ou WebP de até 2 MiB; retorna `avatar_url`. O frontend prepara uma imagem quadrada de 256 px. `DELETE /api/me/avatar` remove a foto.
+- `GET /api/users/<id>/avatar?v=<versão>` serve publicamente a foto atual com cache imutável. Cada troca gera uma URL diferente; versões antigas podem deixar de existir. Se a leitura da imagem falhar, responde `503` sem cabeçalhos de cache; tente de novo. Limites por cliente: 60 req/min em `/api/me`; 600 req/min somadas em `/api/users/*`; excedido retorna `429` com `Retry-After`.
 
 ### `PATCH /api/me`
 
@@ -258,6 +268,20 @@ O frontend solicita áudio estéreo ao LiveKit sem processamento de voz. A publi
 - `online` é o número de usuários atualmente conectados ao WebSocket; `offline` é a diferença entre `total` e `online`; `total` é o total de contas registradas.
 - `online_users` e `offline_users` são listas opcionais (omitempty) de usuários conectados/desconectados.
 
+### `POST /api/uploads`
+
+Requer sessão. Recebe `multipart/form-data` com o campo `file` (PNG, JPEG ou WebP); o arquivo enviado pode ter até 8 MiB e 12 megapixels. Responde `201` com `{ id, content_type, size_bytes, url, url_expires_at }`. Respostas `413`, `415`, `429` e `503` indicam, respectivamente, limite/cota, formato inválido, excesso de requisições e serviço desabilitado. O cliente reencoda antes do envio.
+
+### `DELETE /api/uploads/{id}`
+
+Requer sessão e remove um anexo próprio ainda não vinculado. Responde `204`; anexo inexistente, de outra pessoa ou já vinculado responde `404`.
+
+### `GET /api/attachments/{id}/url`
+
+Requer sessão e acesso à sala da mensagem. Responde `{ url, url_expires_at }`; anexo inexistente ou sem acesso responde `404`. URLs de leitura expiram e devem ser renovadas quando deixarem de carregar.
+
+O histórico das mensagens inclui `attachments`, uma lista dos mesmos objetos de anexo.
+
 ## WebSocket
 
 Endpoint autenticado `GET /api/ws`, na mesma base da API (http→ws, https→wss).
@@ -284,11 +308,16 @@ O front rejeita frames sem `v: 1`, tipos desconhecidos e payloads incompatíveis
 { "v": 1, "type": "message", "topic": "room:<uuid>", "ts": "string", "data": { "room_id": "uuid", "content": "string", "reply_to_message_id": "uuid (opcional)" } }
 { "v": 1, "type": "typing.start", "topic": "room:<uuid>", "ts": "string", "data": { "room_id": "uuid" } }
 { "v": 1, "type": "typing.stop", "topic": "room:<uuid>", "ts": "string", "data": { "room_id": "uuid" } }
+{ "v": 1, "type": "voice.leave", "topic": "room:<uuid>", "ts": "string", "data": { "room_id": "uuid", "sid": "string" } }
 ```
+
+`voice.leave` avisa o servidor que o usuário saiu da call, para a presença de voz cair na hora em vez de esperar o webhook do LiveKit. O front envia ao desligar a chamada e no `pagehide` da página, imediatamente antes de desconectar do LiveKit, com `room_id` e `sid`, o sid do participante LiveKit daquela sessão (a identidade do usuário vem do socket). O `sid` limita a saída àquela sessão, sem derrubar outra aba do mesmo usuário. É best-effort: não é enviado sem `sid` (conexão ainda não estabelecida) nem com o socket fechado, não entra em fila e não espera resposta. Não é enviado no fluxo de ausência (`voice.away.*`). O servidor ignora repetições do mesmo `sid` dentro de 1 s.
 
 `room.subscribe` é autorizado pelo backend pela política de acesso da sala: salas `staff_only` exigem `mod`/`admin`. A ausência de erro depois do envio não confirma a inscrição; uma inscrição negada é silenciosa na versão atual.
 
 **Heartbeat**: o front envia `{"type":"ping"}` a cada 25 s e reinicia um watchdog de 120 s a cada frame recebido; se nenhum `{"type":"pong"}` chegar dentro da janela, fecha a conexão e reconecta com backoff. Esse contrato exige o heartbeat do backend `vozzera` (`internal/chat`, `CmdPing`/`EventPong`) **implantado antes** deste front; sem ele, o watchdog derruba e reconecta a conexão a cada 2 minutos.
+
+A mensagem inbound pode incluir `attachment_ids` (até 10 IDs únicos pertencentes ao remetente). O texto pode ficar vazio quando houver anexo. O envio e o vínculo dos anexos ocorrem na mesma transação.
 
 ### Outbound (server → front)
 
@@ -301,6 +330,8 @@ Eventos de mensagem:
 { "v": 1, "type": "message.updated", "topic": "room:<uuid>", "ts": "string", "data": { "content_id": "uuid", "room_id": "uuid", "user_id": "uuid", "content": "string" } }
 { "v": 1, "type": "message.deleted", "topic": "room:<uuid>", "ts": "string", "data": { "content_id": "uuid", "room_id": "uuid", "user_id": "uuid", "is_mod": true } }
 ```
+
+`message.created` também carrega `attachments` com ID, tipo, tamanho, URL e expiração; é uma lista vazia para mensagens sem imagens.
 
 `message.created` carrega `reactions` como um campo novo e aditivo: é sempre um array (nunca `null`), ordenado pelo `created_at` da primeira reação de cada emoji, e um cliente antigo que o ignore continua funcionando. Nenhuma UI consome `reactions` ainda.
 
@@ -315,9 +346,10 @@ Digitação e presença de voz:
 
 ```jsonc
 { "v": 1, "type": "typing.start" | "typing.stop", "topic": "room:<uuid>", "ts": "string", "data": { "user_id": "uuid", "username": "string" } }
-{ "v": 1, "type": "voice.presence.joined" | "voice.presence.left" | "voice.presence.snapshot", "topic": "room:<uuid>", "ts": "string", "data": [{ "sid": "string", "user_id": "string", "username": "string" }] }
+{ "v": 1, "type": "voice.presence.joined" | "voice.presence.left" | "voice.presence.snapshot", "topic": "room:<uuid>", "ts": "string", "data": [{ "sid": "string", "user_id": "string", "username": "string", "streaming": true }] }
 { "v": 1, "type": "voice.session.snapshot", "topic": "room:<uuid>", "ts": "string", "data": { "started_at": "string (ISO UTC, ms, Z)" | null } }
 { "v": 1, "type": "user.online" | "user.offline", "topic": "__presence__", "ts": "string", "data": { "user_id": "string", "username": "string" } }
+{ "v": 1, "type": "user.profile.updated", "topic": "__presence__", "ts": "string", "data": { "user_id": "string", "username": "string", "display_name": "string", "bio": "string", "status_text": "string", "avatar_url": "string" } }
 { "v": 1, "type": "presence.snapshot", "topic": "__presence__", "ts": "string", "data": { "online": 5, "offline": 3, "total": 8, "online_users": [{ "user_id": "string", "username": "string" }], "offline_users": [{ "user_id": "string", "username": "string" }] } }
 ```
 
@@ -329,6 +361,9 @@ Regras:
 - `room.created`, `room.updated` e `room.deleted` atualizam a lista local; exclusão também remove o histórico local sem encerrar o WebSocket.
 - **Digitando**: o front só manda `typing.start` depois de 1,5 s digitando (mensagem rápida não anuncia nada) e reenvia no máximo 1x/s. Quem recebe mantém o aviso por 3 s após cada `start`, por 2 s após um `typing.stop`, e tira na hora quando chega a mensagem da pessoa.
 - `voice.presence.*` substitui o snapshot da sala na UI de voz; participantes são deduplicados por `user_id` e exibidos na barra lateral.
+- `streaming` é opcional e só aparece como `true` para quem transmite a tela. O indicador é visível fora da chamada; assistir continua exigindo entrada na chamada. O servidor reconcilia o estado com o LiveKit também nos ciclos periódicos.
+- A abertura e o fechamento de uma live geram som na chamada. O cliente anuncia ao transmissor, pelo canal de dados da chamada, quando começa ou para de assistir; esse aviso é de melhor esforço.
+- Mensagens do chat de uma sala de voz geram notificações apenas para participantes dessa chamada. Menções ainda não estão implementadas.
 - **Contador global da call** (`voice.session.snapshot`): sempre estado completo; `started_at` é o início da sessão de voz da sala e `null` significa sem sessão ativa. O servidor republica presença e sessão a cada ciclo de hidratação (~30 s) para toda sala que o LiveKit reporta, mesmo sem mudança, além de cada entrada/saída, ao encerrar a sala (`null`) e dentro do snapshot devolvido em `room.subscribe`. O front corrige o desvio de relógio (`ts` do envelope vs. recebimento local) e mostra o mesmo tempo para quem está dentro e fora da call; não há fallback para o tempo da conexão local.
 - **Estado vazio é explícito**: presença `[]` junto de `started_at: null` é o estado autoritativo de sala sem call. O front descarta o timer da sala assim que a presença fica vazia, sem esperar o `started_at: null`, porque os dois eventos podem chegar em ordens diferentes.
 - Falha do LiveKit não publica nada: ausência de evento não significa sala vazia. Sem snapshot novo, o front mantém o último estado conhecido.

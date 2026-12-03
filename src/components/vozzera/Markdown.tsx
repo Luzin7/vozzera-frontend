@@ -26,18 +26,21 @@ function CodeBlock({ text }: { text: string }) {
   const Icon = copied ? Check : Copy;
 
   return (
-    <pre className="relative overflow-x-auto rounded bg-muted p-2 pr-10 font-mono text-[0.85em] leading-relaxed text-foreground">
-      <button
-        type="button"
-        onClick={copyCode}
-        aria-label={label}
-        title={label}
-        className="absolute right-2 top-2 rounded p-1 text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Icon className="size-4" aria-hidden="true" />
-      </button>
-      <code>{text}</code>
-    </pre>
+    <div className="relative min-w-0 rounded bg-muted">
+      <pre className="overflow-x-auto p-2 pr-10 font-mono text-[0.85em] leading-relaxed text-foreground">
+        <code>{text}</code>
+      </pre>
+      <div className="absolute inset-y-0 right-0 flex items-start rounded-r bg-muted p-1">
+        <button
+          type="button"
+          onClick={copyCode}
+          aria-label={label}
+          className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Icon className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   );
 }
 

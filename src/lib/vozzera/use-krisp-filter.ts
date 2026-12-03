@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import type { LocalAudioTrack, Room } from "livekit-client";
 import { readNoiseFilter, writeNoiseFilter } from "./voice";
+import { NOISE_FILTER_FAILED_MESSAGE } from "./voice-errors";
 
 type KrispNoiseFilterProcessor = import("@livekit/krisp-noise-filter").KrispNoiseFilterProcessor;
 type AudioTrackProcessor = import("livekit-client").TrackProcessor<
@@ -12,16 +13,31 @@ type AudioTrackProcessor = import("livekit-client").TrackProcessor<
 async function applyKrispToggle(
   processor: KrispNoiseFilterProcessor,
   enabled: boolean,
-  onError: (message: string) => void,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await processor.setEnabled(enabled);
+    return true;
   } catch {
-    onError("Não consegui aplicar o filtro de ruído.");
+    return false;
+  }
+}
+
+async function startKrispOnTrack(
+  track: LocalAudioTrack,
+  processor: KrispNoiseFilterProcessor,
+): Promise<boolean> {
+  try {
+    await track.setProcessor(processor as AudioTrackProcessor);
+    await processor.setEnabled(true);
+    return true;
+  } catch {
+    await track.stopProcessor().catch(() => undefined);
+    return false;
   }
 }
 
 type RoomRef = { readonly current: Room | null };
+type NoiseFilterErrorHandler = (message: string) => void;
 
 export type KrispFilterResult = {
   krispSupported: boolean | null;
@@ -29,15 +45,18 @@ export type KrispFilterResult = {
   micProcessorRevision: number;
   ensureKrispLoaded: () => Promise<boolean>;
   createKrispProcessor: () => Promise<KrispNoiseFilterProcessor | null>;
-  attachKrispNoiseFilter: (track: LocalAudioTrack) => Promise<void>;
+  attachKrispNoiseFilter: (
+    track: LocalAudioTrack,
+    onError: NoiseFilterErrorHandler,
+  ) => Promise<void>;
   applyInitialProcessor: (
     track: LocalAudioTrack,
     processor: KrispNoiseFilterProcessor,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   setNoiseFilter: (
     enabled: boolean,
     roomRef: RoomRef,
-    onError: (message: string) => void,
+    onError: NoiseFilterErrorHandler,
   ) => Promise<void>;
   resetState: () => void;
 };
@@ -56,6 +75,11 @@ export function useKrispFilter(): KrispFilterResult {
   const noiseFilterRef = useRef(noiseFilterEnabled);
 
   noiseFilterRef.current = noiseFilterEnabled;
+
+  const showNoiseFilter = useCallback((enabled: boolean) => {
+    noiseFilterRef.current = enabled;
+    setNoiseFilterEnabled(enabled);
+  }, []);
 
   const ensureKrispLoaded = useCallback(() => {
     if (krispLoadPromiseRef.current !== null) return krispLoadPromiseRef.current;
@@ -88,8 +112,35 @@ export function useKrispFilter(): KrispFilterResult {
     }
   }, [ensureKrispLoaded]);
 
-  const attachKrispNoiseFilter = useCallback(
+  const applyInitialProcessor = useCallback(
+    async (track: LocalAudioTrack, processor: KrispNoiseFilterProcessor) => {
+      const started = await startKrispOnTrack(track, processor);
+      if (!started) {
+        showNoiseFilter(false);
+        return false;
+      }
+
+      krispProcessorRef.current = processor;
+      krispTrackRef.current = track;
+      setMicProcessorRevision((revision) => revision + 1);
+      return true;
+    },
+    [showNoiseFilter],
+  );
+
+  const enableKrispOnTrack = useCallback(
     async (track: LocalAudioTrack) => {
+      if (krispProcessorRef.current) return applyKrispToggle(krispProcessorRef.current, true);
+
+      const processor = await createKrispProcessor();
+      if (!processor) return false;
+      return applyInitialProcessor(track, processor);
+    },
+    [applyInitialProcessor, createKrispProcessor],
+  );
+
+  const attachKrispNoiseFilter = useCallback(
+    async (track: LocalAudioTrack, onError: NoiseFilterErrorHandler) => {
       if (krispTrackRef.current && krispTrackRef.current !== track) {
         await krispTrackRef.current.stopProcessor().catch(() => undefined);
         krispProcessorRef.current = null;
@@ -101,61 +152,38 @@ export function useKrispFilter(): KrispFilterResult {
       const supported = await ensureKrispLoaded();
       if (!supported) return;
 
-      if (krispProcessorRef.current) {
-        try {
-          await krispProcessorRef.current.setEnabled(true);
-        } catch {
-          // KrispProcessor falhou ao ativar
-        }
-        return;
-      }
+      const applied = await enableKrispOnTrack(track);
+      if (applied) return;
 
-      try {
-        const { KrispNoiseFilter } = await import("@livekit/krisp-noise-filter");
-        const processor = KrispNoiseFilter();
-        await track.setProcessor(processor as AudioTrackProcessor);
-        krispProcessorRef.current = processor;
-        krispTrackRef.current = track;
-        await processor.setEnabled(true);
-        setMicProcessorRevision((revision) => revision + 1);
-      } catch {
-        // KrispProcessor falhou ao ativar
-      }
+      showNoiseFilter(false);
+      onError(NOISE_FILTER_FAILED_MESSAGE);
     },
-    [ensureKrispLoaded],
-  );
-
-  const applyInitialProcessor = useCallback(
-    async (track: LocalAudioTrack, processor: KrispNoiseFilterProcessor) => {
-      await track.setProcessor(processor as AudioTrackProcessor);
-      krispProcessorRef.current = processor;
-      krispTrackRef.current = track;
-      await processor.setEnabled(true);
-      setMicProcessorRevision((revision) => revision + 1);
-    },
-    [],
+    [enableKrispOnTrack, ensureKrispLoaded, showNoiseFilter],
   );
 
   const setNoiseFilter = useCallback(
-    async (enabled: boolean, roomRef: RoomRef, onError: (message: string) => void) => {
+    async (enabled: boolean, roomRef: RoomRef, onError: NoiseFilterErrorHandler) => {
       writeNoiseFilter(typeof localStorage === "undefined" ? null : localStorage, enabled);
-      setNoiseFilterEnabled(enabled);
+      showNoiseFilter(enabled);
 
       const track = roomRef.current?.localParticipant.getTrackPublication(
         "microphone" as import("livekit-client").Track.Source,
       )?.track as LocalAudioTrack | undefined;
       const processor = krispProcessorRef.current;
       if (processor && krispTrackRef.current === track) {
-        await applyKrispToggle(processor, enabled, onError);
+        const applied = await applyKrispToggle(processor, enabled);
         setMicProcessorRevision((revision) => revision + 1);
+        if (applied) return;
+        showNoiseFilter(!enabled);
+        onError(NOISE_FILTER_FAILED_MESSAGE);
         return;
       }
 
       if (!enabled) return;
       if (!track) return;
-      await attachKrispNoiseFilter(track);
+      await attachKrispNoiseFilter(track, onError);
     },
-    [attachKrispNoiseFilter],
+    [attachKrispNoiseFilter, showNoiseFilter],
   );
 
   const resetState = useCallback(() => {

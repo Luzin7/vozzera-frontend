@@ -24,11 +24,36 @@ describe("fromHistory", () => {
       roomId: "r1",
       userId: "u1",
       username: "luan",
+      displayName: "",
+      avatarURL: "",
       content: "oi",
       createdAt: "2026-08-13T00:00:00Z",
       updatedAt: "",
       replyTo: null,
+      attachments: [],
     });
+  });
+
+  it("maps image attachments", () => {
+    const attachments = [
+      {
+        id: "a1",
+        content_type: "image/png",
+        size_bytes: 42,
+        url: "https://example.com/i",
+        url_expires_at: "2026-12-02T00:00:00Z",
+      },
+    ];
+    expect(fromHistory({ ...history, attachments }, "r1").attachments).toEqual(attachments);
+  });
+
+  it("maps profile fields from history", () => {
+    const result = fromHistory(
+      { ...history, display_name: "Luan", avatar_url: "/avatar?v=1" },
+      "r1",
+    );
+    expect(result.displayName).toBe("Luan");
+    expect(result.avatarURL).toBe("/avatar?v=1");
   });
 
   it("maps reply_to into replyTo", () => {
@@ -54,11 +79,20 @@ describe("fromEvent", () => {
       roomId: "r1",
       userId: "u1",
       username: "luan",
+      displayName: "",
+      avatarURL: "",
       content: "oi",
       createdAt: "2026-08-13T00:00:00Z",
       updatedAt: "",
       replyTo: null,
+      attachments: [],
     });
+  });
+
+  it("maps profile fields from a message event", () => {
+    const result = fromEvent({ ...base, display_name: "Luan", avatar_url: "/avatar?v=1" });
+    expect(result.displayName).toBe("Luan");
+    expect(result.avatarURL).toBe("/avatar?v=1");
   });
 
   it("maps reply_to into replyTo", () => {

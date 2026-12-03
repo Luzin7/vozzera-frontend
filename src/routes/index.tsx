@@ -1,12 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, BellOff, Command as CommandIcon, Menu, Settings, Volume2, X } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Command as CommandIcon,
+  Lock,
+  Menu,
+  MessageSquare,
+  Volume2,
+  VideoOff,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { AppViewport } from "@/components/vozzera/AppViewport";
 import { AuthForm } from "@/components/vozzera/AuthForm";
+import { CallDuration } from "@/components/vozzera/CallDuration";
+import { CameraPrivacyNotice } from "@/components/vozzera/CameraPrivacyNotice";
 import { CommandPalette } from "@/components/vozzera/CommandPalette";
 import { ConnectionStatusBanner } from "@/components/vozzera/ConnectionStatusBanner";
 import { CreateRoomDialog } from "@/components/vozzera/CreateRoomDialog";
@@ -15,14 +27,17 @@ import { MemberList } from "@/components/vozzera/MemberList";
 import { MessageComposer } from "@/components/vozzera/MessageComposer";
 import { MessageList } from "@/components/vozzera/MessageList";
 import { MessageSearchField } from "@/components/vozzera/MessageSearchField";
+import { NoRoomsState } from "@/components/vozzera/NoRoomsState";
 import { NotificationsNudge } from "@/components/vozzera/NotificationsNudge";
 import { RoomSettingsView } from "@/components/vozzera/RoomSettingsView";
 import { RoomSidebar } from "@/components/vozzera/RoomSidebar";
 import { ServerUnavailableScreen } from "@/components/vozzera/ServerUnavailableScreen";
 import { VoiceChatDock } from "@/components/vozzera/VoiceChatDock";
 import { VoiceMiniWindow } from "@/components/vozzera/VoiceMiniWindow";
+import type { Section as SettingsSection } from "@/components/vozzera/SettingsDialog";
 import { WhatsNewDialog } from "@/components/vozzera/WhatsNewDialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -31,6 +46,8 @@ import { totalUnread, shouldShowReconnectingBanner, typingIndicatorText } from "
 import { filterMessagesByQuery } from "@/lib/vozzera/message-search";
 import type { ChatMessage, Room } from "@/lib/vozzera/types";
 import { callTilesForView } from "@/lib/vozzera/away";
+import { callTilesWithProfiles } from "@/lib/vozzera/live-profiles";
+import { LiveProfilesProvider } from "@/lib/vozzera/use-live-profile";
 import { requiresEmailSetup } from "@/lib/vozzera/auth-validation";
 import {
   notificationPermissionState,
@@ -40,9 +57,12 @@ import {
 } from "@/lib/vozzera/notifications";
 import { useEditLastRequest } from "@/lib/vozzera/use-edit-last-request";
 import { useInactivity } from "@/lib/vozzera/use-inactivity";
+import { ReplyTargetProvider, useReplyTarget } from "@/lib/vozzera/use-reply-target";
 import { useAppBadge } from "@/lib/vozzera/use-app-badge";
 import { useInstallPrompt } from "@/lib/vozzera/use-install-prompt";
 import { useVoiceMiniWindow } from "@/lib/vozzera/use-voice-mini-window";
+import { voiceChatPlacement } from "@/lib/vozzera/voice-chat-placement";
+import { callViewReportsReconnect } from "@/lib/vozzera/voice-stage";
 import { useChangelog } from "@/lib/vozzera/useChangelog";
 import { useChat } from "@/lib/vozzera/useChat";
 import type { AwayEndedEvent } from "@/lib/vozzera/useChat";
@@ -64,6 +84,8 @@ const description =
   "Chat em tempo real por convite: salas de texto, histórico e mensagens ao vivo para você e seus amigos.";
 const notifyError = (message: string) => toast.error(message, { id: message });
 const offlineBanner = "Você está offline. A conexão volta sozinha.";
+const voiceChatDockClassName = { main: "min-h-0 flex-1 md:hidden", aside: "hidden md:flex" };
+const mobileCallTitle = "Chamada de voz";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -115,7 +137,10 @@ function Index() {
     setAwayIntent,
     dropAwayIntent,
     resendAwayIntent,
+    sendVoiceLeave,
     onlineUsers,
+    profiles,
+    applyOwnProfile,
     socketStatus,
     openRoom,
     createRoom,
@@ -142,6 +167,7 @@ function Index() {
   } = useChangelog(authed === true);
   const [roomDialogOpen, setRoomDialogOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("profile");
   const [screenShareOpen, setScreenShareOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -152,13 +178,20 @@ function Index() {
   const [nudgeAsked, setNudgeAsked] = useState(false);
   const [clientReady, setClientReady] = useState(false);
   const [hasConnected, setHasConnected] = useState(false);
-  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const activeMessages = useMemo(() => {
+    if (!activeRoom) return [];
+    return messages[activeRoom.id] ?? [];
+  }, [messages, activeRoom]);
+  const { replyingTo, startReply, cancelReply } = useReplyTarget(
+    activeRoom?.id ?? null,
+    activeMessages,
+  );
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pendingSearchFocusRef = useRef(false);
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
   const isOnline = useOnline();
-  const voice = useVoice();
+  const voice = useVoice({ sendVoiceLeave });
   const { error: voiceError, clearError: clearVoiceError } = voice;
   const { request: editLastRequest, requestEditLast } = useEditLastRequest();
   const {
@@ -175,6 +208,7 @@ function Index() {
   } = voice;
   const voiceAwayRoomId = voice.awayInfo?.roomId ?? null;
   const voiceExitNoticeRoomId = voice.exitNotice?.roomId ?? null;
+  const voiceJoinFailureRoomId = voice.joinFailure?.roomId ?? null;
 
   const handleDeleteMessage = useCallback(
     (message: ChatMessage) => void deleteMessage(message),
@@ -182,17 +216,13 @@ function Index() {
   );
 
   const handleSendMessage = useCallback(
-    (content: string) => {
+    (content: string, attachmentIds?: string[]) => {
       if (!activeRoom) return;
-      sendMessage(activeRoom.id, content, replyingTo?.id);
-      setReplyingTo(null);
+      sendMessage(activeRoom.id, content, replyingTo?.id, attachmentIds);
+      cancelReply();
     },
-    [activeRoom, sendMessage, replyingTo],
+    [activeRoom, sendMessage, replyingTo, cancelReply],
   );
-
-  const handleReplyMessage = useCallback((message: ChatMessage) => setReplyingTo(message), []);
-
-  const handleCancelReply = useCallback(() => setReplyingTo(null), []);
 
   const handleSelectRoom = useCallback(
     (room: Room) => {
@@ -201,10 +231,10 @@ function Index() {
       setVoiceChatOpen(false);
       setSettingsRoomId(null);
       setSearchQuery("");
-      setReplyingTo(null);
+      cancelReply();
       void openRoom(room);
     },
-    [openRoom],
+    [openRoom, cancelReply],
   );
 
   const handleRoomMention = useCallback(
@@ -318,13 +348,16 @@ function Index() {
   const callTileRoomId = voice.activeRoomId ?? voice.awayInfo?.roomId ?? null;
   const callTiles = useMemo(
     () =>
-      callTilesForView({
-        status: voice.status,
-        liveKit: voice.participants,
-        presence: callTileRoomId ? (voicePresence[callTileRoomId] ?? []) : [],
-        away: callTileRoomId ? (awayPresence[callTileRoomId] ?? []) : [],
-        own: currentUserId && username ? { userId: currentUserId, username } : null,
-      }),
+      callTilesWithProfiles(
+        callTilesForView({
+          status: voice.status,
+          liveKit: voice.participants,
+          presence: callTileRoomId ? (voicePresence[callTileRoomId] ?? []) : [],
+          away: callTileRoomId ? (awayPresence[callTileRoomId] ?? []) : [],
+          own: currentUserId && username ? { userId: currentUserId, username } : null,
+        }),
+        profiles,
+      ),
     [
       voice.status,
       voice.participants,
@@ -333,6 +366,7 @@ function Index() {
       awayPresence,
       currentUserId,
       username,
+      profiles,
     ],
   );
   const miniWindowRoomName = rooms.find((room) => room.id === voiceActiveRoomId)?.name ?? "";
@@ -343,10 +377,12 @@ function Index() {
     void logout();
   }, [disconnect, logout]);
 
-  const handleOpenSettings = useCallback(() => {
+  const openSettingsAt = useCallback((section: SettingsSection) => {
     setSidebarOpen(false);
+    setSettingsSection(section);
     setSettingsOpen(true);
   }, []);
+  const handleOpenSettings = useCallback(() => openSettingsAt("profile"), [openSettingsAt]);
 
   const dismissNotificationsNudge = useCallback(() => {
     writeNotificationsNudgeAsked(typeof localStorage === "undefined" ? null : localStorage, true);
@@ -391,7 +427,6 @@ function Index() {
 
   useEffect(() => {
     setSearchQuery("");
-    setReplyingTo(null);
   }, [activeRoom?.id]);
 
   useEffect(() => {
@@ -412,12 +447,12 @@ function Index() {
   }, [rooms, voiceActiveRoomId, disconnect]);
 
   useEffect(() => {
-    const parkedRoomId = voiceAwayRoomId ?? voiceExitNoticeRoomId;
+    const parkedRoomId = voiceAwayRoomId ?? voiceExitNoticeRoomId ?? voiceJoinFailureRoomId;
     if (!parkedRoomId || rooms.some((room) => room.id === parkedRoomId)) return;
 
     setVisibleVoiceRoomId(null);
     void disconnect();
-  }, [rooms, voiceAwayRoomId, voiceExitNoticeRoomId, disconnect]);
+  }, [rooms, voiceAwayRoomId, voiceExitNoticeRoomId, voiceJoinFailureRoomId, disconnect]);
 
   useEffect(() => {
     if (voice.status !== "idle") return;
@@ -428,45 +463,48 @@ function Index() {
     void openRoom(fallback);
   }, [voice.status, activeRoom, rooms, openRoom]);
 
-  const activeMessages = useMemo(() => {
-    if (!activeRoom) return [];
-    return messages[activeRoom.id] ?? [];
-  }, [messages, activeRoom]);
   const filteredMessages = useMemo(
     () => filterMessagesByQuery(activeMessages, searchQuery),
     [activeMessages, searchQuery],
   );
   const textRooms = useMemo(() => rooms.filter((room) => !room.has_voice), [rooms]);
-
-  useEffect(() => {
-    if (!replyingTo) return;
-    const targetExists = activeMessages.some((message) => message.id === replyingTo.id);
-    if (!targetExists) setReplyingTo(null);
-  }, [activeMessages, replyingTo]);
   const typingText = activeRoom
-    ? typingIndicatorText(Object.values(typingUsers[activeRoom.id] ?? {}))
+    ? typingIndicatorText(Object.values(typingUsers[activeRoom.id] ?? {}), profiles)
     : null;
-  const isVoiceViewActive =
-    voice.status !== "idle" ||
-    (visibleVoiceRoomId !== null && voiceExitNoticeRoomId === visibleVoiceRoomId);
+  const stageHasNotice =
+    visibleVoiceRoomId !== null &&
+    (voiceExitNoticeRoomId === visibleVoiceRoomId || voiceJoinFailureRoomId === visibleVoiceRoomId);
+  const isVoiceViewActive = voice.status !== "idle" || stageHasNotice;
   const visibleVoiceRoom = isVoiceViewActive
     ? (rooms.find((room) => room.id === visibleVoiceRoomId) ?? null)
     : null;
+  const visibleJoinFailure =
+    visibleVoiceRoom !== null && voiceJoinFailureRoomId === visibleVoiceRoom.id
+      ? voice.joinFailure
+      : null;
+  const voiceChatSlot = voiceChatPlacement({
+    isMobile,
+    voiceChatOpen,
+    hasVoiceRoom: visibleVoiceRoom !== null,
+    stageHasNotice,
+  });
+  const mobileStageHidden = voiceChatSlot === "main";
+  const showsMobileCallTitle = isMobile && !mobileStageHidden;
   const settingsRoom = settingsRoomId
     ? (rooms.find((room) => room.id === settingsRoomId) ?? null)
     : null;
-  const searchVisible = Boolean(activeRoom) && visibleVoiceRoom === null && settingsRoom === null;
+  const searchVisible = Boolean(activeRoom) && visibleVoiceRoom === null;
   const voiceChatMessages = visibleVoiceRoom ? (messages[visibleVoiceRoom.id] ?? []) : [];
   const voiceChatTypingText = visibleVoiceRoom
-    ? typingIndicatorText(Object.values(typingUsers[visibleVoiceRoom.id] ?? {}))
+    ? typingIndicatorText(Object.values(typingUsers[visibleVoiceRoom.id] ?? {}), profiles)
     : null;
   const voiceChatLoading =
     visibleVoiceRoom !== null && loadingHistory && voiceChatMessages.length === 0;
 
   const handleSendVoiceMessage = useCallback(
-    (content: string) => {
+    (content: string, attachmentIds?: string[], replyToId?: string) => {
       if (!visibleVoiceRoom) return;
-      sendMessage(visibleVoiceRoom.id, content);
+      sendMessage(visibleVoiceRoom.id, content, replyToId, attachmentIds);
     },
     [visibleVoiceRoom, sendMessage],
   );
@@ -484,11 +522,17 @@ function Index() {
     permission: notificationPermissionState(),
   });
 
-  const showReconnectingBanner = shouldShowReconnectingBanner({
-    hasConnected,
-    online: isOnline,
-    socketOpen: socketStatus === "open",
-  });
+  const showReconnectingBanner =
+    shouldShowReconnectingBanner({
+      hasConnected,
+      online: isOnline,
+      socketOpen: socketStatus === "open",
+    }) &&
+    !callViewReportsReconnect({
+      status: voice.status,
+      connectionState: voice.connectionState,
+      callViewVisible: visibleVoiceRoom !== null,
+    });
 
   useEffect(() => {
     if (socketStatus !== "open") return;
@@ -510,6 +554,8 @@ function Index() {
     onOpenSettings: handleOpenSettings,
     username,
     status: socketStatus,
+    currentUserId,
+    profiles,
     voiceStatus: voice.status,
     voiceRoomId: voice.activeRoomId,
     voiceParticipants: voice.participants,
@@ -518,6 +564,8 @@ function Index() {
     callSessions,
     micEnabled: voice.micEnabled,
     onToggleMic: handleToggleMic,
+    cameraOn: voice.cameraOn,
+    onToggleCamera: () => void voice.toggleCamera(),
     onLeaveVoice: handleLeaveVoice,
     unread,
     volumes: voice.volumes,
@@ -558,7 +606,7 @@ function Index() {
             onRoomClick={undefined}
           />
         </main>
-        <aside className="hidden w-48 shrink-0 border-l border-border bg-sidebar p-3 md:flex">
+        <aside className="hidden w-60 shrink-0 border-l border-border bg-sidebar p-3 md:flex">
           <Skeleton className="h-3 w-14" />
           <div className="mt-3 space-y-2">
             <Skeleton className="h-7 w-full" />
@@ -578,378 +626,430 @@ function Index() {
     return <EmailRequiredScreen onUpdateEmail={updateEmail} onLogout={handleLogout} />;
   }
 
+  const voiceChatDock =
+    voiceChatSlot && visibleVoiceRoom ? (
+      <VoiceChatDock
+        className={voiceChatDockClassName[voiceChatSlot]}
+        roomId={visibleVoiceRoom.id}
+        roomName={visibleVoiceRoom.name}
+        drafts={drafts}
+        messages={voiceChatMessages}
+        loading={voiceChatLoading}
+        typingText={voiceChatTypingText}
+        canModerateMessages={canModerateMessages}
+        disabled={socketStatus !== "open"}
+        onDelete={handleDeleteMessage}
+        onSend={handleSendVoiceMessage}
+        onTypingChange={setTyping}
+        onClose={() => setVoiceChatOpen(false)}
+        historyFailed={historyStatus[visibleVoiceRoom.id] === "failed"}
+        onRetryHistory={retryHistory}
+        olderHistory={olderHistory[visibleVoiceRoom.id]}
+        onLoadOlder={loadOlder}
+        editLastRequest={editLastRequest}
+        onEditLast={requestEditLast}
+      />
+    ) : null;
+
   return (
-    <AppViewport>
-      {inactivity.warning && (
-        <div
-          role="alert"
-          className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-3 border-b border-border bg-muted px-4 py-2 text-sm text-foreground"
-        >
-          <span>{inactivity.warning.text}</span>
-          <Button size="sm" onClick={inactivity.continueHere}>
-            Continuar aqui
-          </Button>
-        </div>
-      )}
-      {isMobile ? (
-        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-          <SheetContent
-            side="left"
-            className="h-dvh w-[min(20rem,calc(100vw-2rem))] max-w-none p-0 [&>button]:right-2 [&>button]:top-1.5 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center"
-          >
-            <SheetTitle className="sr-only">Salas do Vozzera</SheetTitle>
-            <RoomSidebar {...sidebarProps} className="h-full w-full border-r-0" />
-          </SheetContent>
-        </Sheet>
-      ) : (
-        <RoomSidebar {...sidebarProps} className="hidden md:flex" />
-      )}
-
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 w-full shrink-0 items-center gap-2 border-b border-border px-2 sm:px-4">
-          <button
-            type="button"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Abrir menu de salas"
-            aria-expanded={sidebarOpen}
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <h1 className="min-w-0 truncate text-sm font-semibold text-foreground">
-            {settingsRoom ? (
-              <span className="flex items-center gap-2">
-                <Settings className="h-4 w-4" />
-                {settingsRoom.name}
-              </span>
-            ) : visibleVoiceRoom ? (
-              <span className="flex items-center gap-2">
-                <Volume2 className="h-4 w-4" />
-                {visibleVoiceRoom.name}
-              </span>
-            ) : activeRoom ? (
-              `# ${activeRoom.name}`
-            ) : (
-              "Nenhuma sala selecionada"
-            )}
-          </h1>
-          {!visibleVoiceRoom && !settingsRoom && (
-            <span className="hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">
-              {activeRoom?.staff_only
-                ? "· só para mod e admin"
-                : "· todos os membros do servidor leem esta sala"}
-            </span>
+    <LiveProfilesProvider profiles={profiles}>
+      <ReplyTargetProvider>
+        <AppViewport>
+          {inactivity.warning && (
+            <div
+              role="alert"
+              className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-3 border-b border-border bg-muted px-4 py-2 text-sm text-foreground"
+            >
+              <span>{inactivity.warning.text}</span>
+              <Button size="sm" onClick={inactivity.continueHere}>
+                Continuar aqui
+              </Button>
+            </div>
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            {searchVisible && (
-              <MessageSearchField
-                value={searchQuery}
-                matchCount={filteredMessages.length}
-                totalCount={activeMessages.length}
-                inputRef={searchInputRef}
-                onChange={setSearchQuery}
-                onClear={clearSearch}
-              />
-            )}
-            <button
-              type="button"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Abrir paleta de comandos"
-              aria-keyshortcuts="Control+K Meta+K"
-            >
-              <CommandIcon className="h-4 w-4" />
-            </button>
-            {activeRoom && !visibleVoiceRoom && !settingsRoom && (
-              <button
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => void toggleNotifications()}
-                aria-label={
-                  notificationsEnabled
-                    ? "Desativar notificações de desktop"
-                    : "Ativar notificações de desktop"
-                }
+          {isMobile ? (
+            <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+              <SheetContent
+                side="left"
+                className="h-dvh w-[min(20rem,calc(100vw-2rem))] max-w-none p-0 [&>button]:right-2 [&>button]:top-1.5 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center"
               >
-                {notificationsEnabled ? (
-                  <Bell className="h-4 w-4" />
-                ) : (
-                  <BellOff className="h-4 w-4" />
-                )}
-              </button>
-            )}
-          </div>
-        </header>
-
-        <ConnectionStatusBanner visible={showReconnectingBanner} />
-
-        {banner && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground"
-          >
-            <span>{banner}</span>
-            <button
-              type="button"
-              onClick={dismissBanner}
-              aria-label="Fechar aviso"
-              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
-        <NotificationsNudge
-          visible={showNotificationsNudge}
-          onEnable={enableNotificationsFromNudge}
-          onDismiss={dismissNotificationsNudge}
-        />
-
-        {settingsRoom ? (
-          <RoomSettingsView
-            key={settingsRoom.id}
-            room={settingsRoom}
-            onClose={handleCloseRoomSettings}
-            onSave={handleSaveRoom}
-            onDelete={handleDeleteRoomForSettings}
-          />
-        ) : visibleVoiceRoom ? (
-          isMobile && voiceChatOpen ? (
-            <VoiceChatDock
-              className="flex-1 md:hidden"
-              roomId={visibleVoiceRoom.id}
-              roomName={visibleVoiceRoom.name}
-              drafts={drafts}
-              messages={voiceChatMessages}
-              loading={voiceChatLoading}
-              typingText={voiceChatTypingText}
-              canModerateMessages={canModerateMessages}
-              disabled={socketStatus !== "open"}
-              onDelete={handleDeleteMessage}
-              onSend={handleSendVoiceMessage}
-              onTypingChange={setTyping}
-              onClose={() => setVoiceChatOpen(false)}
-              historyFailed={historyStatus[visibleVoiceRoom.id] === "failed"}
-              onRetryHistory={retryHistory}
-              olderHistory={olderHistory[visibleVoiceRoom.id]}
-              onLoadOlder={loadOlder}
-              editLastRequest={editLastRequest}
-              onEditLast={requestEditLast}
-            />
+                <SheetTitle className="sr-only">Salas do Vozzera</SheetTitle>
+                <RoomSidebar {...sidebarProps} className="h-full w-full border-r-0" />
+              </SheetContent>
+            </Sheet>
           ) : (
-            <Suspense
-              fallback={
-                <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3">
-                  <Skeleton className="h-8 w-48" />
-                  <Skeleton className="h-4 w-32" />
-                </div>
-              }
+            <RoomSidebar {...sidebarProps} className="hidden md:flex" />
+          )}
+
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <header className="flex h-14 w-full shrink-0 items-center gap-2 border-b border-border px-2 sm:px-4">
+              <button
+                type="button"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Abrir menu de salas"
+                aria-expanded={sidebarOpen}
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-foreground">
+                {visibleVoiceRoom ? (
+                  <>
+                    <Volume2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="min-w-0 truncate">
+                      {showsMobileCallTitle ? mobileCallTitle : visibleVoiceRoom.name}
+                    </span>
+                  </>
+                ) : activeRoom ? (
+                  <>
+                    <span aria-hidden="true" className="shrink-0 text-lg leading-none text-primary">
+                      #
+                    </span>
+                    <span className="min-w-0 truncate">{activeRoom.name}</span>
+                  </>
+                ) : (
+                  "Nenhuma sala selecionada"
+                )}
+              </h1>
+              {visibleVoiceRoom && mobileStageHidden && (
+                <CallDuration
+                  startedAt={callSessions[visibleVoiceRoom.id] ?? null}
+                  className="shrink-0 text-sm tabular-nums text-muted-foreground"
+                />
+              )}
+              {!visibleVoiceRoom && activeRoom?.staff_only && (
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="sr-only sm:not-sr-only">Só para moderação</span>
+                </span>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {voice.cameraOn && !visibleVoiceRoom && (
+                  <button
+                    type="button"
+                    className="flex h-11 w-11 items-center justify-center rounded-md text-primary md:hidden"
+                    onClick={() => void voice.toggleCamera()}
+                    aria-label="Câmera ligada. Desligar câmera"
+                  >
+                    <VideoOff className="h-5 w-5" />
+                  </button>
+                )}
+                {visibleVoiceRoom && voiceActiveRoomId === visibleVoiceRoom.id && (
+                  <button
+                    type="button"
+                    className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => handleOpenVoiceChat(visibleVoiceRoom)}
+                    aria-label={voiceChatOpen ? "Fechar chat da chamada" : "Abrir chat da chamada"}
+                    aria-pressed={voiceChatOpen}
+                  >
+                    <MessageSquare className="h-5 w-5" />
+                  </button>
+                )}
+                {searchVisible && (
+                  <MessageSearchField
+                    value={searchQuery}
+                    matchCount={filteredMessages.length}
+                    totalCount={activeMessages.length}
+                    inputRef={searchInputRef}
+                    onChange={setSearchQuery}
+                    onClear={clearSearch}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:flex"
+                  onClick={() => setPaletteOpen(true)}
+                  aria-label="Abrir paleta de comandos"
+                  aria-keyshortcuts="Control+K Meta+K"
+                >
+                  <CommandIcon className="h-5 w-5" />
+                </button>
+                {activeRoom && !visibleVoiceRoom && (
+                  <button
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => void toggleNotifications()}
+                    aria-label={
+                      notificationsEnabled
+                        ? "Desativar notificações de desktop"
+                        : "Ativar notificações de desktop"
+                    }
+                  >
+                    {notificationsEnabled ? (
+                      <Bell className="h-5 w-5" />
+                    ) : (
+                      <BellOff className="h-5 w-5" />
+                    )}
+                  </button>
+                )}
+              </div>
+            </header>
+
+            <ConnectionStatusBanner visible={showReconnectingBanner} />
+
+            {banner && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2 text-xs text-muted-foreground"
+              >
+                <span>{banner}</span>
+                <button
+                  type="button"
+                  onClick={dismissBanner}
+                  aria-label="Fechar aviso"
+                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <NotificationsNudge
+              visible={showNotificationsNudge}
+              onEnable={enableNotificationsFromNudge}
+              onDismiss={dismissNotificationsNudge}
+            />
+
+            {visibleVoiceRoom ? (
+              <>
+                <Suspense
+                  fallback={
+                    mobileStageHidden ? null : (
+                      <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3">
+                        <Skeleton className="h-8 w-48" />
+                        <Skeleton className="h-4 w-32" />
+                      </div>
+                    )
+                  }
+                >
+                  <VoiceCallView
+                    roomName={visibleVoiceRoom.name}
+                    status={voice.status}
+                    connectionState={voice.connectionState}
+                    tiles={callTiles}
+                    awayReason={
+                      voiceAwayRoomId === visibleVoiceRoom.id
+                        ? (voice.awayInfo?.reason ?? null)
+                        : null
+                    }
+                    exitNoticeReason={
+                      voiceExitNoticeRoomId === visibleVoiceRoom.id
+                        ? (voice.exitNotice?.reason ?? null)
+                        : null
+                    }
+                    micEnabled={voice.micEnabled}
+                    cameraOn={voice.cameraOn}
+                    cameraAvailable={voice.cameraAvailable}
+                    cameraMessage={voice.cameraMessage}
+                    cameraDevices={voice.cameraDevices}
+                    activeCameraDeviceId={voice.activeCameraDeviceId}
+                    onToggleCamera={() => void voice.toggleCamera()}
+                    onSelectCameraDevice={(deviceId) => void voice.switchCamera(deviceId)}
+                    onSwitchCameraFacingMode={() => void voice.switchCameraFacingMode()}
+                    onPrioritizeCamera={voice.prioritizeCamera}
+                    deafen={voice.deafen}
+                    volumes={voice.volumes}
+                    screenShareVolumes={voice.screenShareVolumes}
+                    onSetVolume={voice.setParticipantVolume}
+                    onSetScreenShareVolume={voice.setScreenShareVolume}
+                    onToggleLocalMute={voice.toggleLocalMute}
+                    onToggleLocalScreenShareMute={voice.toggleLocalScreenShareMute}
+                    mutedParticipants={voice.mutedParticipants}
+                    deafenedParticipants={voice.deafenedParticipants}
+                    screenShareEnabled={voice.screenShareEnabled}
+                    screenShareHealth={voice.screenShareHealth}
+                    screenShares={voice.screenShares}
+                    liveShares={voice.liveShares}
+                    watchingIdentities={voice.watchingIdentities}
+                    onWatchShare={voice.watchShare}
+                    onStopWatchingShare={voice.stopWatchingShare}
+                    localPreview={voice.localPreview}
+                    qualities={voice.qualities}
+                    sessionStartedAt={callSessions[visibleVoiceRoom.id] ?? null}
+                    miniWindowSupported={miniWindow.supported}
+                    miniWindowOpen={miniWindow.isOpen}
+                    onToggleMic={handleToggleMic}
+                    onToggleDeafen={handleToggleDeafen}
+                    onToggleScreenShare={handleToggleScreenShare}
+                    onReduceLocalQuality={reduceScreenQuality}
+                    onToggleMiniWindow={miniWindow.toggle}
+                    onLeave={handleLeaveVoice}
+                    onReturn={() => void returnToRoom()}
+                    joinFailure={visibleJoinFailure}
+                    onRetryJoin={() => void connect(visibleVoiceRoom.id)}
+                    onJoinListenOnly={
+                      visibleJoinFailure?.canListenOnly
+                        ? () => void connect(visibleVoiceRoom.id, { listenOnly: true })
+                        : undefined
+                    }
+                    stageHidden={mobileStageHidden}
+                    chatOpen={voiceChatSlot === "aside"}
+                  />
+                </Suspense>
+                {mobileStageHidden && voiceChatDock}
+              </>
+            ) : activeRoom ? (
+              <>
+                <MessageList
+                  messages={filteredMessages}
+                  loading={loadingHistory && activeMessages.length === 0}
+                  roomId={activeRoom.id}
+                  roomName={activeRoom.name}
+                  typingText={typingText}
+                  canModerateMessages={canModerateMessages}
+                  onDelete={handleDeleteMessage}
+                  onReply={startReply}
+                  onRoomClick={handleRoomMention}
+                  unreadMarkerMessageId={
+                    unreadMarker?.roomId === activeRoom.id ? unreadMarker.messageId : null
+                  }
+                  onUnreadMarkerRead={dismissUnreadMarker}
+                  historyFailed={historyStatus[activeRoom.id] === "failed"}
+                  onRetryHistory={retryHistory}
+                  olderHistory={olderHistory[activeRoom.id]}
+                  onLoadOlder={loadOlder}
+                  editLastRequest={editLastRequest}
+                  searchQuery={searchQuery}
+                />
+                <MessageComposer
+                  key={activeRoom.id}
+                  roomId={activeRoom.id}
+                  roomName={activeRoom.name}
+                  drafts={drafts}
+                  disabled={socketStatus !== "open"}
+                  replyingTo={replyingTo}
+                  messages={activeMessages}
+                  onSend={handleSendMessage}
+                  onCancelReply={cancelReply}
+                  onTypingChange={setTyping}
+                  onEditLast={requestEditLast}
+                />
+              </>
+            ) : (
+              <NoRoomsState canCreateRoom={canManageRooms} onCreateRoom={handleCreateRoom} />
+            )}
+          </main>
+
+          {voiceChatSlot === "aside" ? (
+            voiceChatDock
+          ) : !isMobile ? (
+            <MemberList
+              onlineUsers={onlineUsers}
+              profiles={profiles}
+              currentUserId={currentUserId}
+              className="hidden md:flex"
+            />
+          ) : null}
+
+          <Dialog
+            open={settingsRoom !== null}
+            onOpenChange={(open) => !open && handleCloseRoomSettings()}
+          >
+            <DialogContent
+              className="flex h-[min(42rem,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 [&>button]:hidden"
+              aria-describedby={undefined}
             >
-              <VoiceCallView
-                roomName={visibleVoiceRoom.name}
-                status={voice.status}
-                connectionState={voice.connectionState}
+              <DialogTitle className="sr-only">Configurações da sala</DialogTitle>
+              <CameraPrivacyNotice
+                cameraOn={voice.cameraOn}
+                onDisable={() => void voice.toggleCamera()}
+              />
+              {settingsRoom && (
+                <RoomSettingsView
+                  key={settingsRoom.id}
+                  room={settingsRoom}
+                  onClose={handleCloseRoomSettings}
+                  onSave={handleSaveRoom}
+                  onDelete={handleDeleteRoomForSettings}
+                />
+              )}
+            </DialogContent>
+          </Dialog>
+
+          <CommandPalette
+            open={paletteOpen}
+            onOpenChange={setPaletteOpen}
+            rooms={textRooms}
+            canCreateRoom={canManageRooms}
+            canFocusSearch={searchVisible}
+            notificationsEnabled={notificationsEnabled}
+            onSelectRoom={handleSelectRoom}
+            onFocusSearch={focusMessageSearch}
+            onCreateRoom={handleCreateRoom}
+            onOpenSettings={handleOpenSettings}
+            onToggleNotifications={() => void toggleNotifications()}
+          />
+
+          <CreateRoomDialog
+            open={roomDialogOpen}
+            onOpenChange={setRoomDialogOpen}
+            existingRooms={rooms}
+            onCreate={createRoom}
+          />
+
+          <Suspense fallback={null}>
+            <ScreenShareDialog
+              open={screenShareOpen}
+              onOpenChange={setScreenShareOpen}
+              onStart={(intent) => void voice.setScreenShare(true, intent)}
+            />
+          </Suspense>
+
+          <Suspense fallback={null}>
+            <SettingsDialog
+              cameraOn={voice.cameraOn}
+              onDisableCamera={() => void voice.toggleCamera()}
+              open={settingsOpen}
+              initialSection={settingsSection}
+              onOpenChange={setSettingsOpen}
+              onProfileSaved={applyOwnProfile}
+              username={username}
+              email={email}
+              micDevices={voice.micDevices}
+              selectedDeviceId={voice.selectedDeviceId}
+              noiseFilter={voice.noiseFilter}
+              krispSupported={voice.krispSupported}
+              selfMonitor={voice.selfMonitor}
+              pushToTalkEnabled={voice.pushToTalkEnabled}
+              pushToTalkKeyLabel={voice.pushToTalkBinding.label}
+              soundEnabled={soundEnabled}
+              installOption={installPrompt.installOption}
+              appBadgeEnabled={appBadge.enabled}
+              miniWindowSupported={miniWindow.supported}
+              onSelectDevice={(deviceId) => void voice.setMicDevice(deviceId)}
+              onToggleNoiseFilter={(enabled) => void voice.setNoiseFilter(enabled)}
+              onToggleSelfMonitor={(enabled) => void voice.setSelfMonitor(enabled)}
+              onTogglePushToTalk={voice.setPushToTalkEnabled}
+              onPushToTalkKeyChange={voice.setPushToTalkBinding}
+              onToggleSound={toggleSound}
+              onInstall={() => void installPrompt.install()}
+              onToggleAppBadge={appBadge.setEnabled}
+              onUpdateEmail={updateEmail}
+              onLogout={handleLogout}
+            />
+          </Suspense>
+
+          {miniWindow.container &&
+            createPortal(
+              <VoiceMiniWindow
+                roomName={miniWindowRoomName}
                 tiles={callTiles}
-                awayReason={
-                  voiceAwayRoomId === visibleVoiceRoom.id ? (voice.awayInfo?.reason ?? null) : null
-                }
-                exitNoticeReason={
-                  voiceExitNoticeRoomId === visibleVoiceRoom.id
-                    ? (voice.exitNotice?.reason ?? null)
-                    : null
-                }
                 micEnabled={voice.micEnabled}
                 deafen={voice.deafen}
-                volumes={voice.volumes}
-                screenShareVolumes={voice.screenShareVolumes}
-                onSetVolume={voice.setParticipantVolume}
-                onSetScreenShareVolume={voice.setScreenShareVolume}
-                onToggleLocalMute={voice.toggleLocalMute}
-                onToggleLocalScreenShareMute={voice.toggleLocalScreenShareMute}
                 mutedParticipants={voice.mutedParticipants}
-                deafenedParticipants={voice.deafenedParticipants}
-                screenShareEnabled={voice.screenShareEnabled}
-                screenShareHealth={voice.screenShareHealth}
-                screenShares={voice.screenShares}
-                liveShares={voice.liveShares}
-                watchingIdentities={voice.watchingIdentities}
-                onWatchShare={voice.watchShare}
-                onStopWatchingShare={voice.stopWatchingShare}
-                localPreview={voice.localPreview}
-                qualities={voice.qualities}
-                sessionStartedAt={callSessions[visibleVoiceRoom.id] ?? null}
-                miniWindowSupported={miniWindow.supported}
-                miniWindowOpen={miniWindow.isOpen}
                 onToggleMic={handleToggleMic}
                 onToggleDeafen={handleToggleDeafen}
-                onToggleScreenShare={handleToggleScreenShare}
-                onReduceLocalQuality={reduceScreenQuality}
-                onToggleMiniWindow={miniWindow.toggle}
                 onLeave={handleLeaveVoice}
-                onReturn={() => void returnToRoom()}
-              />
-            </Suspense>
-          )
-        ) : activeRoom ? (
-          <>
-            <MessageList
-              messages={filteredMessages}
-              loading={loadingHistory && activeMessages.length === 0}
-              roomId={activeRoom.id}
-              roomName={activeRoom.name}
-              typingText={typingText}
-              canModerateMessages={canModerateMessages}
-              onDelete={handleDeleteMessage}
-              onReply={handleReplyMessage}
-              onRoomClick={handleRoomMention}
-              unreadMarkerMessageId={
-                unreadMarker?.roomId === activeRoom.id ? unreadMarker.messageId : null
-              }
-              onUnreadMarkerRead={dismissUnreadMarker}
-              historyFailed={historyStatus[activeRoom.id] === "failed"}
-              onRetryHistory={retryHistory}
-              olderHistory={olderHistory[activeRoom.id]}
-              onLoadOlder={loadOlder}
-              editLastRequest={editLastRequest}
-              searchQuery={searchQuery}
-            />
-            <MessageComposer
-              key={activeRoom.id}
-              roomId={activeRoom.id}
-              roomName={activeRoom.name}
-              drafts={drafts}
-              disabled={socketStatus !== "open"}
-              replyingTo={replyingTo}
-              onSend={handleSendMessage}
-              onCancelReply={handleCancelReply}
-              onTypingChange={setTyping}
-              onEditLast={requestEditLast}
-            />
-          </>
-        ) : (
-          <div className="flex flex-1 items-center justify-center px-6 text-center">
-            <div>
-              <p className="text-sm font-medium text-foreground">Nenhuma sala de texto ainda</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {canManageRooms
-                  ? "Crie a primeira no botão + da barra lateral."
-                  : "Aguarde um moderador criar uma sala."}
-              </p>
-            </div>
-          </div>
-        )}
-      </main>
+              />,
+              miniWindow.container,
+            )}
 
-      {voiceChatOpen && visibleVoiceRoom && !settingsRoom ? (
-        <VoiceChatDock
-          className="hidden md:flex"
-          roomId={visibleVoiceRoom.id}
-          roomName={visibleVoiceRoom.name}
-          drafts={drafts}
-          messages={voiceChatMessages}
-          loading={voiceChatLoading}
-          typingText={voiceChatTypingText}
-          canModerateMessages={canModerateMessages}
-          disabled={socketStatus !== "open"}
-          onDelete={handleDeleteMessage}
-          onSend={handleSendVoiceMessage}
-          onTypingChange={setTyping}
-          onClose={() => setVoiceChatOpen(false)}
-          historyFailed={historyStatus[visibleVoiceRoom.id] === "failed"}
-          onRetryHistory={retryHistory}
-          olderHistory={olderHistory[visibleVoiceRoom.id]}
-          onLoadOlder={loadOlder}
-          editLastRequest={editLastRequest}
-          onEditLast={requestEditLast}
-        />
-      ) : (
-        <MemberList
-          onlineUsers={onlineUsers}
-          currentUserId={currentUserId}
-          className="hidden md:flex"
-        />
-      )}
-
-      <CommandPalette
-        open={paletteOpen}
-        onOpenChange={setPaletteOpen}
-        rooms={textRooms}
-        canCreateRoom={canManageRooms}
-        canFocusSearch={searchVisible}
-        notificationsEnabled={notificationsEnabled}
-        onSelectRoom={handleSelectRoom}
-        onFocusSearch={focusMessageSearch}
-        onCreateRoom={handleCreateRoom}
-        onOpenSettings={handleOpenSettings}
-        onToggleNotifications={() => void toggleNotifications()}
-      />
-
-      <CreateRoomDialog
-        open={roomDialogOpen}
-        onOpenChange={setRoomDialogOpen}
-        existingRooms={rooms}
-        onCreate={createRoom}
-      />
-
-      <Suspense fallback={null}>
-        <ScreenShareDialog
-          open={screenShareOpen}
-          onOpenChange={setScreenShareOpen}
-          onStart={(intent) => void voice.setScreenShare(true, intent)}
-        />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <SettingsDialog
-          open={settingsOpen}
-          onOpenChange={setSettingsOpen}
-          username={username}
-          email={email}
-          micDevices={voice.micDevices}
-          selectedDeviceId={voice.selectedDeviceId}
-          noiseFilter={voice.noiseFilter}
-          krispSupported={voice.krispSupported}
-          selfMonitor={voice.selfMonitor}
-          pushToTalkEnabled={voice.pushToTalkEnabled}
-          pushToTalkKeyLabel={voice.pushToTalkBinding.label}
-          soundEnabled={soundEnabled}
-          installOption={installPrompt.installOption}
-          appBadgeEnabled={appBadge.enabled}
-          miniWindowSupported={miniWindow.supported}
-          onSelectDevice={(deviceId) => void voice.setMicDevice(deviceId)}
-          onToggleNoiseFilter={(enabled) => void voice.setNoiseFilter(enabled)}
-          onToggleSelfMonitor={(enabled) => void voice.setSelfMonitor(enabled)}
-          onTogglePushToTalk={voice.setPushToTalkEnabled}
-          onPushToTalkKeyChange={voice.setPushToTalkBinding}
-          onToggleSound={toggleSound}
-          onInstall={() => void installPrompt.install()}
-          onToggleAppBadge={appBadge.setEnabled}
-          onUpdateEmail={updateEmail}
-          onLogout={handleLogout}
-        />
-      </Suspense>
-
-      {miniWindow.container &&
-        createPortal(
-          <VoiceMiniWindow
-            roomName={miniWindowRoomName}
-            tiles={callTiles}
-            micEnabled={voice.micEnabled}
-            deafen={voice.deafen}
-            mutedParticipants={voice.mutedParticipants}
-            onToggleMic={handleToggleMic}
-            onToggleDeafen={handleToggleDeafen}
-            onLeave={handleLeaveVoice}
-          />,
-          miniWindow.container,
-        )}
-
-      <WhatsNewDialog
-        open={shouldShowChangelog}
-        releases={unseenChangelogReleases}
-        onDismiss={dismissChangelog}
-      />
-    </AppViewport>
+          <WhatsNewDialog
+            open={shouldShowChangelog}
+            releases={unseenChangelogReleases}
+            onDismiss={dismissChangelog}
+          />
+        </AppViewport>
+      </ReplyTargetProvider>
+    </LiveProfilesProvider>
   );
 }
