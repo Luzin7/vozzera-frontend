@@ -1,11 +1,14 @@
-import { Reply, SendHorizonal, X } from "lucide-react";
+import { ImagePlus, Reply, SendHorizonal, X } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { shouldShowCharCounter, shouldShowSendHint } from "@/lib/vozzera/composer-hints";
+import { composerPlaceholder } from "@/lib/vozzera/composer-placeholder";
 import type { DraftStore } from "@/lib/vozzera/message-display";
 import { replyPreviewText } from "@/lib/vozzera/reply-preview";
+import { shouldCancelReplyOnKey } from "@/lib/vozzera/reply-target";
+import { useImageUploads } from "@/lib/vozzera/use-image-uploads";
 import { MAX_MESSAGE_LENGTH } from "@/lib/vozzera/types";
 import type { ChatMessage } from "@/lib/vozzera/types";
 
@@ -15,6 +18,7 @@ export const MessageComposer = memo(function MessageComposer({
   drafts,
   disabled,
   replyingTo,
+  messages = [],
   onSend,
   onCancelReply,
   onTypingChange,
@@ -25,22 +29,62 @@ export const MessageComposer = memo(function MessageComposer({
   drafts: DraftStore;
   disabled: boolean;
   replyingTo?: ChatMessage | null;
-  onSend: (content: string) => void;
+  messages?: ChatMessage[];
+  onSend: (content: string, attachmentIds?: string[]) => void;
   onCancelReply?: () => void;
   onTypingChange: (typing: boolean) => void;
   onEditLast?: () => void;
 }>) {
   const [value, setValue] = useState(() => drafts.get(roomId));
   const [focused, setFocused] = useState(false);
+  const [pendingIds, setPendingIds] = useState<string[] | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { uploads, addImages, removeImage, clearImages } = useImageUploads();
   const trimmed = value.trim();
-  const canSend = !disabled && trimmed.length > 0 && trimmed.length <= MAX_MESSAGE_LENGTH;
+  const canSend =
+    !disabled &&
+    !pendingIds &&
+    (trimmed.length > 0 || uploads.some((item) => item.attachment)) &&
+    trimmed.length <= MAX_MESSAGE_LENGTH &&
+    uploads.every((item) => item.attachment);
   const canCancelReply = onCancelReply !== undefined;
+  const replyTargetId = replyingTo?.id ?? null;
 
   useEffect(() => {
     onTypingChange(false);
     inputRef.current?.focus();
   }, [roomId, onTypingChange]);
+
+  useEffect(() => {
+    if (!replyTargetId) return;
+    inputRef.current?.focus();
+  }, [replyTargetId]);
+
+  useEffect(() => {
+    if (!pendingIds) return;
+    const confirmed = messages.some((message) =>
+      pendingIds.every((id) => message.attachments?.some((attachment) => attachment.id === id)),
+    );
+    if (!confirmed) return;
+    setPendingIds(null);
+    clearImages();
+    setValue("");
+    setSendError(null);
+    drafts.clear(roomId);
+  }, [messages, pendingIds, drafts, roomId, clearImages]);
+
+  useEffect(() => {
+    if (!pendingIds) return;
+    const timer = window.setTimeout(() => {
+      setPendingIds(null);
+      setSendError(
+        "Não foi possível confirmar o envio. Confira a conversa antes de tentar novamente.",
+      );
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [pendingIds]);
 
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -51,6 +95,14 @@ export const MessageComposer = memo(function MessageComposer({
 
   const submit = () => {
     if (!canSend) return;
+    const ids = uploads.flatMap((item) => (item.attachment ? [item.attachment.id] : []));
+    if (ids.length > 0) {
+      setPendingIds(ids);
+      setSendError(null);
+      onSend(trimmed, ids);
+      onTypingChange(false);
+      return;
+    }
     onSend(trimmed);
     onTypingChange(false);
     drafts.clear(roomId);
@@ -58,7 +110,7 @@ export const MessageComposer = memo(function MessageComposer({
   };
 
   return (
-    <div className="w-full border-t border-border bg-background px-2 py-1.5 sm:px-4 sm:py-2">
+    <div className="w-full bg-background px-2 pb-1.5 sm:px-4 sm:pb-2">
       {replyingTo && (
         <div className="mb-1 flex min-w-0 items-center gap-2 border-l-2 border-primary/60 bg-muted/40 px-2 py-1">
           <Reply className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -82,7 +134,80 @@ export const MessageComposer = memo(function MessageComposer({
           )}
         </div>
       )}
-      <div className="flex min-h-11 min-w-0 items-end gap-2 rounded-lg border border-input bg-card px-2 py-1">
+      {pendingIds && (
+        <output className="mb-2 block text-xs text-muted-foreground">Enviando mensagem…</output>
+      )}
+      {sendError && <output className="mb-2 block text-xs text-destructive">{sendError}</output>}
+      {uploads.length > 0 && (
+        <div className="mb-2 flex gap-2 overflow-x-auto" aria-label="Imagens anexadas">
+          {uploads.map((item) => (
+            <div
+              key={item.key}
+              className="flex min-w-36 items-center gap-2 rounded-md border border-border bg-card p-2 text-xs"
+            >
+              {item.attachment && (
+                <img
+                  src={item.attachment.url}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-10 shrink-0 rounded object-cover"
+                />
+              )}
+              <span
+                className={
+                  item.error ? "max-w-48 flex-1 text-destructive" : "min-w-0 flex-1 truncate"
+                }
+              >
+                {item.error ?? (item.attachment ? item.name : `${item.name} · ${item.progress}%`)}
+              </span>
+              <button
+                type="button"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-muted"
+                disabled={pendingIds !== null}
+                onClick={() => removeImage(item.key)}
+                aria-label={`Remover ${item.name}`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex min-h-11 min-w-0 items-end gap-1 rounded-xl border border-input bg-card p-1.5 transition-colors focus-within:border-ring motion-reduce:transition-none">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          multiple
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            setSendError(
+              files.length > 10 - uploads.length
+                ? "Você pode anexar até 10 imagens por mensagem."
+                : null,
+            );
+            void addImages(files);
+          }}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 shrink-0 rounded-lg text-muted-foreground hover:text-foreground md:h-10 md:w-10 [&_svg]:size-5"
+          disabled={
+            disabled ||
+            pendingIds !== null ||
+            uploads.length >= 10 ||
+            uploads.some((item) => !item.attachment && !item.error)
+          }
+          onClick={() => fileRef.current?.click()}
+        >
+          <ImagePlus />
+          <span className="sr-only">Anexar imagens</span>
+        </Button>
         <Textarea
           ref={inputRef}
           value={value}
@@ -90,6 +215,31 @@ export const MessageComposer = memo(function MessageComposer({
             setValue(e.target.value);
             drafts.set(roomId, e.target.value);
             onTypingChange(e.target.value.length > 0);
+          }}
+          onPaste={(event) => {
+            const transfer = event.clipboardData;
+            const files = Array.from(transfer.files).filter((file) =>
+              file.type.startsWith("image/"),
+            );
+            if (files.length === 0) {
+              for (const item of Array.from(transfer.items ?? [])) {
+                if (item.kind !== "file" || !item.type.startsWith("image/")) continue;
+                const file = item.getAsFile();
+                if (file) files.push(file);
+              }
+            }
+            if (files.length === 0) return;
+            if (!transfer.getData("text/plain")) event.preventDefault();
+            if (uploads.length >= 10 || uploads.some((item) => !item.attachment && !item.error)) {
+              setSendError("Aguarde os envios ou remova uma imagem antes de adicionar outra.");
+              return;
+            }
+            setSendError(
+              files.length > 10 - uploads.length
+                ? "Você pode anexar até 10 imagens por mensagem."
+                : null,
+            );
+            void addImages(files);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -101,22 +251,38 @@ export const MessageComposer = memo(function MessageComposer({
             if (e.key === "ArrowUp" && value === "" && onEditLast) {
               e.preventDefault();
               onEditLast();
+              return;
             }
+
+            if (!onCancelReply) return;
+            const cancelsReply = shouldCancelReplyOnKey({
+              key: e.key,
+              isComposing: e.nativeEvent.isComposing,
+              replying: Boolean(replyingTo),
+            });
+            if (!cancelsReply) return;
+            e.preventDefault();
+            onCancelReply();
           }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
-          disabled={disabled}
-          placeholder={disabled ? "Conexão perdida..." : `Mensagem em #${roomName}`}
-          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1 py-3 leading-5 shadow-none focus-visible:ring-0"
+          disabled={disabled || pendingIds !== null}
+          placeholder={composerPlaceholder({ roomName, disabled })}
+          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1 py-3 leading-5 shadow-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap focus-visible:ring-0 md:min-h-10 md:py-2.5 md:text-[15px]"
         />
-        <Button size="icon" className="h-11 w-11 shrink-0" disabled={!canSend} onClick={submit}>
-          <SendHorizonal className="h-4 w-4" />
+        <Button
+          size="icon"
+          className="h-11 w-11 shrink-0 rounded-lg md:h-10 md:w-10 [&_svg]:size-5"
+          disabled={!canSend}
+          onClick={submit}
+        >
+          <SendHorizonal />
           <span className="sr-only">Enviar</span>
         </Button>
       </div>
-      <p className="mt-1 flex min-h-4 justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 flex min-h-4 justify-between gap-2 px-1 text-xs text-muted-foreground">
         <span>
           {shouldShowSendHint({ focused, empty: trimmed.length === 0 }) &&
             "Enter envia, Shift+Enter quebra linha"}

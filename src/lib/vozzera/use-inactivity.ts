@@ -31,7 +31,7 @@ import type { AwayInfo, VoiceStatus } from "@/lib/vozzera/useVoice";
 
 const ACT_RETRY_MS = 5_000;
 const ACTIVITY_CHANNEL = "vozzera.activity";
-const NOTIFICATION_TITLE = "Canal de voz";
+const NOTIFICATION_TITLE = "Chamada de voz";
 const INTERACTION_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 const LISTENER_OPTIONS = { capture: true, passive: true } as const;
 

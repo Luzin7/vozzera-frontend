@@ -481,6 +481,10 @@ describe("parseFrame", () => {
       "voice.away.resync": { topic: "__presence__", data: {} },
       "voice.session.snapshot": { topic: room, data: { started_at: wsTimestamp } },
       "system.error": { topic: "x", data: { error: "e" } },
+      "user.profile.updated": {
+        topic: "__presence__",
+        data: { ...user, display_name: "Luan", avatar_url: "", status_text: "" },
+      },
       "user.online": { topic: "__presence__", data: user },
       "user.offline": { topic: "__presence__", data: user },
       "presence.snapshot": { topic: "__presence__", data: { online: 0, offline: 0, total: 0 } },
@@ -713,11 +717,21 @@ describe("typing users", () => {
     const ana = { userId: "u3", username: "Ana", expiresAt: 1000 };
 
     expect(typingIndicatorText([])).toBeNull();
-    expect(typingIndicatorText([luan])).toBe("Luan está digitando...");
-    expect(typingIndicatorText([luan, bia])).toBe("Luan e Bia estão digitando...");
-    expect(typingIndicatorText([luan, bia, ana])).toBe(
-      "Várias pessoas estão digitando ao mesmo tempo...",
-    );
+    expect(typingIndicatorText([luan])).toBe("Luan está digitando");
+    expect(typingIndicatorText([luan, bia])).toBe("Luan e Bia estão digitando");
+    expect(typingIndicatorText([luan, bia, ana])).toBe("Várias pessoas estão digitando");
+  });
+
+  it("prefers the display name of whoever is typing", () => {
+    const rafa = { userId: "u1", username: "rafa_92", expiresAt: 1000 };
+    const carol = { userId: "u2", username: "carol", expiresAt: 1000 };
+    const profiles = {
+      u1: { userId: "u1", username: "rafa_92", displayName: "Rafa", avatarURL: "", statusText: "" },
+      u2: { userId: "u2", username: "carol", displayName: "  ", avatarURL: "", statusText: "" },
+    };
+
+    expect(typingIndicatorText([rafa], profiles)).toBe("Rafa está digitando");
+    expect(typingIndicatorText([rafa, carol], profiles)).toBe("Rafa e carol estão digitando");
   });
 });
 

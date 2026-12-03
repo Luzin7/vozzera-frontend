@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { matchBareUrl, parseBlocks, parseInline } from "./markdown";
+import { markdownPlainText, matchBareUrl, parseBlocks, parseInline } from "./markdown";
 import type { Inline } from "./markdown";
 
 function link(url: string): Inline {
@@ -249,5 +249,45 @@ describe("parseBlocks", () => {
     expect(parseBlocks("```\nhttps://vozzera.app\n```")).toEqual([
       { kind: "code", text: "https://vozzera.app" },
     ]);
+  });
+});
+
+describe("markdownPlainText", () => {
+  it("keeps plain text as it is", () => {
+    expect(markdownPlainText("oi tudo bem")).toBe("oi tudo bem");
+  });
+
+  it("drops bold and italic markers", () => {
+    expect(markdownPlainText("**resenha** *hoje*")).toBe("resenha hoje");
+  });
+
+  it("drops nested markers", () => {
+    expect(markdownPlainText("**[resenha](https://vozzera.app) `hoje`**")).toBe("resenha hoje");
+  });
+
+  it("keeps the text of inline code", () => {
+    expect(markdownPlainText("rode `npm test`")).toBe("rode npm test");
+  });
+
+  it("keeps the label of a link", () => {
+    expect(markdownPlainText("[vozzera](https://vozzera.app)")).toBe("vozzera");
+  });
+
+  it("keeps a bare url", () => {
+    expect(markdownPlainText("veja https://vozzera.app")).toBe("veja https://vozzera.app");
+  });
+
+  it("keeps a room mention with its marker", () => {
+    expect(markdownPlainText("entra em #geral")).toBe("entra em #geral");
+  });
+
+  it("keeps an unclosed marker as text", () => {
+    expect(markdownPlainText("2 * 3")).toBe("2 * 3");
+  });
+
+  it("puts each block on its own line", () => {
+    expect(markdownPlainText("# Resenha\n> hoje\n- um\n- dois\n```\ncódigo\n```")).toBe(
+      "Resenha\nhoje\num\ndois\ncódigo",
+    );
   });
 });

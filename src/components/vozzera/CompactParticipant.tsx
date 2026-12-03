@@ -10,9 +10,10 @@ import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 export type CompactParticipantProps = {
   identity: string;
   name: string;
+  username?: string | undefined;
   isLocal: boolean;
   isAway: boolean;
-  cameraOn: boolean;
+  cameraOn?: boolean;
   isMuted: boolean;
   isDeafened: boolean;
   isLocallyInaudible: boolean;
@@ -67,6 +68,7 @@ function CompactAvatar({
 export const CompactParticipant = memo(function CompactParticipant({
   identity,
   name,
+  username,
   isLocal,
   isAway,
   cameraOn,
@@ -93,6 +95,7 @@ export const CompactParticipant = memo(function CompactParticipant({
       {hasVolumeMenu && (
         <ParticipantMenu
           name={name}
+          username={username ?? name}
           volume={volume}
           screenShareVolume={screenShareVolume}
           locallyMuted={volume === 0}

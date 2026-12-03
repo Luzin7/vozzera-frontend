@@ -105,7 +105,7 @@ export function VoiceMiniWindow({
         </Button>
         <Button size="icon" variant="destructive" className="h-10 w-10" onClick={onLeave}>
           <PhoneOff className="h-4 w-4" />
-          <span className="sr-only">Sair do canal de voz</span>
+          <span className="sr-only">Sair da chamada</span>
         </Button>
       </footer>
     </div>

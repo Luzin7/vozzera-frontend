@@ -121,8 +121,19 @@ export function visibleCameraIdentities(
 export function cameraSubscriptionDecisions(
   participants: readonly CameraParticipant[],
   cap: number,
+  preferredIdentity: string | null = null,
 ): CameraSubscriptionDecision[] {
-  const visible = new Set(visibleCameraIdentities(participants, cap));
+  const preferred = participants.find(
+    (participant) =>
+      participant.identity === preferredIdentity && participant.cameraOn && !participant.isLocal,
+  );
+  const ordered = preferred
+    ? [
+        preferred,
+        ...participants.filter((participant) => participant.identity !== preferred.identity),
+      ]
+    : participants;
+  const visible = new Set(visibleCameraIdentities(ordered, cap));
   return participants
     .filter((participant) => !participant.isLocal)
     .map((participant) => ({

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Maximize2, Minimize2, MonitorUp } from "lucide-react";
+import { Eye, EyeOff, Maximize2, Minimize2, MonitorUp, Volume2, VolumeX } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,18 @@ import type { ScreenShare } from "@/lib/vozzera/use-screen-share";
 function FeaturedVideo({
   share,
   networkWarning,
+  volume,
+  onSetVolume,
 }: Readonly<{
   share: ScreenShare;
   networkWarning: string | null;
+  volume: number;
+  onSetVolume: (volume: number) => void;
 }>) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [volumeOpen, setVolumeOpen] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -65,6 +70,41 @@ function FeaturedVideo({
           {networkWarning}
         </span>
       )}
+
+      <div className="absolute bottom-2 right-2 z-10">
+        <button
+          type="button"
+          onClick={() => setVolumeOpen((open) => !open)}
+          className="flex h-11 w-11 items-center justify-center rounded-md bg-black/60 text-foreground hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Volume da live"
+          aria-expanded={volumeOpen}
+        >
+          {volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        </button>
+        {volumeOpen && (
+          <div className="absolute bottom-12 right-0 flex w-44 items-center gap-3 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+            <input
+              type="range"
+              value={volume}
+              min={0}
+              max={2}
+              step={0.05}
+              aria-label="Volume da live"
+              onChange={(event) => onSetVolume(Number(event.target.value))}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setVolumeOpen(false);
+              }}
+              style={{
+                background: `linear-gradient(to right, var(--primary) ${Math.min(100, Math.max(0, volume * 50))}%, var(--muted) 0)`,
+              }}
+              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-primary/20 accent-primary [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary"
+            />
+            <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
+              {Math.round(volume * 100)}%
+            </span>
+          </div>
+        )}
+      </div>
 
       <button
         type="button"
@@ -139,6 +179,8 @@ export const ScreenShareStage = memo(function ScreenShareStage({
   onSelectShare,
   onWatchShare,
   onStopWatchingShare,
+  screenShareVolumes,
+  onSetScreenShareVolume,
 }: Readonly<{
   shares: ScreenShare[];
   featuredId: string | null;
@@ -148,6 +190,8 @@ export const ScreenShareStage = memo(function ScreenShareStage({
   onSelectShare: (shareId: string) => void;
   onWatchShare: (identity: string) => void;
   onStopWatchingShare: (identity: string) => void;
+  screenShareVolumes: Record<string, number>;
+  onSetScreenShareVolume: (identity: string, volume: number) => void;
 }>) {
   const arrivedIdentities = useMemo(() => new Set(shares.map((share) => share.identity)), [shares]);
 
@@ -161,7 +205,13 @@ export const ScreenShareStage = memo(function ScreenShareStage({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       {featured && (
-        <MemoizedFeaturedVideo key={featured.id} share={featured} networkWarning={networkWarning} />
+        <MemoizedFeaturedVideo
+          key={featured.id}
+          share={featured}
+          networkWarning={networkWarning}
+          volume={screenShareVolumes[featured.identity] ?? 1}
+          onSetVolume={(volume) => onSetScreenShareVolume(featured.identity, volume)}
+        />
       )}
       <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-border bg-muted/30 px-3 py-2">
         {shares.length > 1 &&

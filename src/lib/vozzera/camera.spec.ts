@@ -96,6 +96,13 @@ describe("cameraSubscriptionDecisions", () => {
     ]);
   });
 
+  it("prioritizes the selected remote camera within the limit", () => {
+    const decisions = cameraSubscriptionDecisions(participants(8), 3, "remote-7");
+    expect(
+      decisions.filter((decision) => decision.enabled).map((decision) => decision.identity),
+    ).toEqual(["remote-0", "remote-1", "remote-7"]);
+  });
+
   it("releases a slot when an earlier camera turns off", () => {
     const all = participants(8);
     all[0] = { ...all[0]!, cameraOn: false };

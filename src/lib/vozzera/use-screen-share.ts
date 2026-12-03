@@ -167,7 +167,7 @@ export function useScreenShare(): ScreenShareResult {
 
   const onLocalTrackUnpublished = useCallback(
     (publication: import("livekit-client").LocalTrackPublication) => {
-      if (publication.track?.source !== Track.Source.ScreenShare) return;
+      if (publication.source !== Track.Source.ScreenShare) return;
 
       setSharingEnabled(false);
       setLocalPreview(null);

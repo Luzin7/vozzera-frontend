@@ -25,7 +25,7 @@ export function MessageSearchField({
       <div className="relative flex min-w-0 items-center">
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground"
+          className="pointer-events-none absolute left-2 h-4 w-4 text-muted-foreground"
         />
         <Input
           ref={inputRef}
@@ -33,7 +33,7 @@ export function MessageSearchField({
           onChange={(event) => onChange(event.target.value)}
           placeholder="Buscar nas mensagens"
           aria-label="Buscar nas mensagens desta sala"
-          className="h-9 w-28 pl-7 pr-7 sm:w-52"
+          className="h-9 w-28 pl-8 pr-7 sm:w-52"
         />
         {searching && (
           <button
@@ -42,7 +42,7 @@ export function MessageSearchField({
             aria-label="Limpar busca"
             className="absolute right-0 flex h-9 w-7 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <X aria-hidden="true" className="h-3.5 w-3.5" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         )}
       </div>
@@ -50,7 +50,7 @@ export function MessageSearchField({
         <span
           role="status"
           aria-live="polite"
-          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+          className="shrink-0 text-xs tabular-nums text-muted-foreground"
         >
           {matchCount} de {totalCount}
         </span>

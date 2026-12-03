@@ -77,6 +77,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
   const captureRevisionRef = useRef(0);
   const transitionRef = useRef<Promise<void>>(Promise.resolve());
   const mobileRef = useRef(false);
+  const preferredCameraRef = useRef<string | null>(null);
 
   const handleLocalTrackEnded = useCallback(
     (track: LocalVideoTrack, mediaTrack: MediaStreamTrack) => {
@@ -144,6 +145,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
           };
         }),
         cap,
+        preferredCameraRef.current,
       ).map(({ identity, enabled }) => [identity, enabled] as const),
     );
 
@@ -166,9 +168,22 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     }
   }, []);
 
+  const prioritizeCamera = useCallback(
+    (identity: string | null) => {
+      if (preferredCameraRef.current === identity) return;
+      preferredCameraRef.current = identity;
+      const room = roomRef.current;
+      if (room) applySubscriptionCap(room);
+    },
+    [applySubscriptionCap, roomRef],
+  );
+
   const enableOnce = useCallback(async () => {
     const room = roomRef.current;
-    if (!room) return;
+    if (!room) {
+      targetOnRef.current = false;
+      return;
+    }
     const revision = captureRevisionRef.current;
     const captureIsCurrent = () =>
       cameraCaptureIsCurrent({
@@ -275,10 +290,15 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       if (!room || !track) return;
       try {
         await switchCameraDevice(room, deviceId);
+        if (roomRef.current !== room || trackRef.current !== track || !targetOnRef.current) {
+          track.stop();
+          return;
+        }
         syncLocalTrack(track);
         setActiveDeviceId(deviceId);
         setError(null);
       } catch {
+        if (roomRef.current !== room || trackRef.current !== track || !targetOnRef.current) return;
         setError("publish-failed");
       }
     },
@@ -291,7 +311,10 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     const nextFacingMode = nextCameraFacingMode(currentFacingMode(track));
     try {
       await track.restartTrack({ facingMode: nextFacingMode, resolution: VideoPresets.h720 });
-      if (trackRef.current !== track || !targetOnRef.current) return;
+      if (trackRef.current !== track || !targetOnRef.current) {
+        track.stop();
+        return;
+      }
       setFacingMode(nextFacingMode);
       syncLocalTrack(track);
       setError(null);
@@ -378,6 +401,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
     setError(null);
     setFacingMode("user");
     setActiveDeviceId(null);
+    preferredCameraRef.current = null;
     resetCameraStore();
   }, []);
 
@@ -429,6 +453,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       switchCamera,
       switchFacingMode,
       applySubscriptionCap,
+      prioritizeCamera,
       onTrackSubscribed,
       onTrackUnsubscribed,
       onPublicationChanged,
@@ -445,6 +470,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       onLocalTrackPublished,
       onLocalTrackUnpublished,
       onPublicationChanged,
+      prioritizeCamera,
       onTrackSubscribed,
       onTrackUnsubscribed,
       removeParticipant,

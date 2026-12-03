@@ -1,18 +1,18 @@
-import { Camera, SwitchCamera, Video } from "lucide-react";
+import { Camera, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { CameraTileVideo } from "@/components/vozzera/CameraTileVideo";
+import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
 import { ParticipantMenu } from "@/components/vozzera/ParticipantMenu";
-import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 import { nextStageSelection } from "@/lib/vozzera/camera";
-import { CAMERA_SWITCH_TEXT } from "@/lib/vozzera/camera-errors";
 import { useCameraState } from "@/lib/vozzera/camera-store";
 import { useSpeakingIdentities } from "@/lib/vozzera/speaking-store";
 
 type StageParticipant = {
   identity: string;
   name: string;
+  username?: string | undefined;
+  avatarURL?: string | undefined;
   isLocal: boolean;
   isAway: boolean;
   cameraOn: boolean;
@@ -42,6 +42,7 @@ function StageParticipantMenu({
   return (
     <ParticipantMenu
       name={participant.name}
+      username={participant.username ?? participant.name}
       volume={participant.volume}
       screenShareVolume={participant.screenShareVolume}
       locallyMuted={participant.volume === 0}
@@ -76,11 +77,11 @@ function StageSurface({ participant }: Readonly<{ participant: StageParticipant 
     );
   }
   return (
-    <div
-      className={`flex h-20 w-20 items-center justify-center rounded-full font-mono text-xl font-semibold ${avatarColorClass(participant.name)}`}
-    >
-      {initials(participant.name)}
-    </div>
+    <ProfileAvatar
+      username={participant.username ?? participant.name}
+      avatarURL={participant.avatarURL}
+      className="h-20 w-20 rounded-2xl text-xl"
+    />
   );
 }
 
@@ -115,11 +116,11 @@ function RailParticipant({
             className="relative h-full w-full cursor-pointer"
           />
         ) : (
-          <span
-            className={`flex h-10 w-10 items-center justify-center rounded-full font-mono text-xs font-semibold ${avatarColorClass(participant.name)}`}
-          >
-            {initials(participant.name)}
-          </span>
+          <ProfileAvatar
+            username={participant.username ?? participant.name}
+            avatarURL={participant.avatarURL}
+            className="h-10 w-10 rounded-xl text-xs"
+          />
         )}
       </button>
       <span className="absolute bottom-1 left-1 z-20 max-w-[calc(100%-0.5rem)] truncate rounded bg-background/80 px-1 text-xs">
@@ -147,12 +148,12 @@ function RailParticipant({
 export function CameraStage({
   participants,
   cameraOn,
-  onSwitchCamera,
+  onPrioritizeCamera,
   menuActions,
 }: Readonly<{
   participants: StageParticipant[];
   cameraOn: boolean;
-  onSwitchCamera: () => void;
+  onPrioritizeCamera: (identity: string | null) => void;
   menuActions: StageMenuActions;
 }>) {
   const [selectedIdentity, setSelectedIdentity] = useState<string | null>(() =>
@@ -190,6 +191,10 @@ export function CameraStage({
     setSelectedIdentity(nextIdentity);
   }, [participants, selected, selectedIdentity, speakingIdentity]);
 
+  useEffect(() => {
+    onPrioritizeCamera(selected && !selected.isLocal ? selected.identity : null);
+  }, [selected, onPrioritizeCamera]);
+
   if (!selected) return null;
 
   return (
@@ -214,18 +219,6 @@ export function CameraStage({
           actions={menuActions}
           triggerClassName="group/volume absolute bottom-2 right-2 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        {cameraOn && (
-          <Button
-            size="icon"
-            variant="secondary"
-            className="absolute right-2 top-2 z-20 h-11 w-11"
-            onClick={onSwitchCamera}
-            title={CAMERA_SWITCH_TEXT}
-          >
-            <SwitchCamera className="h-4 w-4" />
-            <span className="sr-only">{CAMERA_SWITCH_TEXT}</span>
-          </Button>
-        )}
         {!cameraOn && selected.isLocal && (
           <Camera className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
         )}

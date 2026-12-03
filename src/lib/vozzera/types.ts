@@ -15,6 +15,10 @@ export type CurrentUser = {
   username: string;
   role: UserRole;
   email: string;
+  display_name?: string;
+  bio?: string;
+  status_text?: string;
+  avatar_url?: string;
 };
 
 export type UpdateEmailResponse = {
@@ -28,6 +32,14 @@ export type ReplyPreview = {
   content: string;
 };
 
+export type ChatAttachment = {
+  id: string;
+  content_type: string;
+  size_bytes: number;
+  url: string;
+  url_expires_at: string;
+};
+
 export type HistoryMessage = {
   id: string;
   content: string;
@@ -35,7 +47,10 @@ export type HistoryMessage = {
   updated_at?: string;
   user_id: string;
   username: string;
+  display_name?: string;
+  avatar_url?: string;
   reply_to?: ReplyPreview | null;
+  attachments?: ChatAttachment[];
 };
 
 export type LoginResponse = {
@@ -63,7 +78,8 @@ export type InboundEventType =
   | "typing.start"
   | "typing.stop"
   | "voice.away.enter"
-  | "voice.away.leave";
+  | "voice.away.leave"
+  | "voice.leave";
 
 export type InboundEvent = {
   v: 1;
@@ -72,11 +88,15 @@ export type InboundEvent = {
   ts: string;
   data: {
     room_id?: string;
+    sid?: string;
     content?: string;
     reply_to_message_id?: string;
+    attachment_ids?: string[];
     reason?: "idle" | "connection";
   };
 };
+
+export type VoiceLeave = { roomId: string; sid: string };
 
 export type AwayEntry = { userId: string; username: string; since: string };
 
@@ -86,6 +106,7 @@ export type VoiceParticipant = {
   sid: string;
   user_id: string;
   username: string;
+  streaming?: boolean | undefined;
 };
 
 export type OutboundEvent =
@@ -110,10 +131,13 @@ export type OutboundEvent =
       room_id: string;
       user_id: string;
       username: string;
+      display_name?: string | undefined;
+      avatar_url?: string | undefined;
       content: string;
       created_at: string;
       updated_at?: string;
       reply_to?: ReplyPreview | null;
+      attachments?: ChatAttachment[];
     }
   | {
       type: "message";
@@ -131,6 +155,15 @@ export type OutboundEvent =
       room_id: string;
       user_id: string;
       updated_at?: string;
+    }
+  | {
+      type: "user.profile.updated";
+      userId: string;
+      username: string;
+      displayName: string;
+      avatarURL: string;
+      statusText: string;
+      bio?: string;
     }
   | {
       type: "user.online";
@@ -193,8 +226,20 @@ export type PresenceSnapshot = {
   online: number;
   offline: number;
   total: number;
-  online_users?: Array<{ user_id: string; username: string }>;
-  offline_users?: Array<{ user_id: string; username: string }>;
+  online_users?: Array<{
+    user_id: string;
+    username: string;
+    display_name?: string;
+    avatar_url?: string;
+    status_text?: string;
+  }>;
+  offline_users?: Array<{
+    user_id: string;
+    username: string;
+    display_name?: string;
+    avatar_url?: string;
+    status_text?: string;
+  }>;
 };
 
 export type VoiceTokenResponse = {
@@ -208,10 +253,13 @@ export type ChatMessage = {
   roomId: string;
   userId: string;
   username: string;
+  displayName?: string;
+  avatarURL?: string;
   content: string;
   createdAt: string;
   updatedAt: string;
   replyTo: ReplyPreview | null;
+  attachments?: ChatAttachment[];
 };
 
 export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => ({
@@ -219,10 +267,13 @@ export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => (
   roomId,
   userId: m.user_id,
   username: m.username,
+  displayName: m.display_name ?? "",
+  avatarURL: m.avatar_url ?? "",
   content: m.content,
   createdAt: m.created_at,
   updatedAt: m.updated_at ?? "",
   replyTo: m.reply_to ?? null,
+  attachments: m.attachments ?? [],
 });
 
 export const fromEvent = (
@@ -232,10 +283,13 @@ export const fromEvent = (
   roomId: e.room_id,
   userId: e.user_id,
   username: e.username,
+  displayName: e.display_name ?? "",
+  avatarURL: e.avatar_url ?? "",
   content: e.content,
   createdAt: e.created_at,
   updatedAt: e.updated_at ?? "",
   replyTo: e.reply_to ?? null,
+  attachments: e.attachments ?? [],
 });
 
 export const MAX_MESSAGE_LENGTH = 2000;

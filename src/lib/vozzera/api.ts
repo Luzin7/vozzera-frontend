@@ -1,4 +1,5 @@
 import { resolveApiBaseUrl } from "@/lib/vozzera/api-url";
+import type { ProfileFields, UserProfile } from "@/lib/vozzera/profile";
 import type {
   CurrentUser,
   HistoryMessage,
@@ -15,17 +16,31 @@ export const API_BASE: string = resolveApiBaseUrl({
   value: import.meta.env["VITE_API_URL"] as string | undefined,
 });
 
+const ERROR_CODE_HEADER = "X-Error-Code";
+const DISPLAY_NAME_TAKEN_CODE = "display_name_taken";
+
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code: string | null;
+  constructor(status: number, message: string, code: string | null = null) {
     super(message || `Erro ${status}`);
     this.status = status;
+    this.code = code;
     this.name = "ApiError";
   }
 }
 
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
+}
+
+export function isDisplayNameTaken(error: unknown): boolean {
+  return error instanceof ApiError && error.code === DISPLAY_NAME_TAKEN_CODE;
+}
+
+function parseErrorCode(headers: Headers): string | null {
+  const code = headers.get(ERROR_CODE_HEADER)?.trim();
+  return code || null;
 }
 
 let onUnauthorized: (() => void) | null = null;
@@ -46,7 +61,7 @@ async function request(path: string, opts: RequestInit): Promise<Response> {
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new ApiError(res.status, text.trim());
+    throw new ApiError(res.status, text.trim(), parseErrorCode(res.headers));
   }
 
   return res;
@@ -92,6 +107,9 @@ export const listRooms = () => api<Room[]>("/api/rooms");
 
 export const getCurrentUser = () => api<CurrentUser>("/api/me");
 
+export const getUserProfile = (id: string, signal: AbortSignal) =>
+  api<UserProfile>(`/api/users/${encodeURIComponent(id)}/profile`, { signal });
+
 const SESSION_PROBE_TIMEOUT_MS = 5000;
 
 export const probeCurrentUser = () =>
@@ -99,6 +117,56 @@ export const probeCurrentUser = () =>
 
 export const updateEmail = (email: string) =>
   api<UpdateEmailResponse>("/api/me", jsonRequest("PATCH", { email }));
+
+export const updateProfile = (profile: ProfileFields) =>
+  api<ProfileFields>("/api/me", jsonRequest("PATCH", profile));
+
+export function uploadAvatar(
+  image: Blob,
+  signal: AbortSignal,
+  onProgress: (percent: number) => void,
+): Promise<{ avatar_url: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    xhr.open("POST", `${API_BASE}/api/me/avatar`);
+    xhr.withCredentials = true;
+    xhr.timeout = 120_000;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded * 100) / event.total));
+    };
+    xhr.onload = () => {
+      signal.removeEventListener("abort", abort);
+      if (xhr.status === 401) onUnauthorized?.();
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new ApiError(xhr.status, "Não foi possível alterar a foto."));
+        return;
+      }
+      try {
+        resolve(JSON.parse(xhr.responseText) as { avatar_url: string });
+      } catch {
+        reject(new ApiError(xhr.status, "Resposta inválida ao enviar a foto."));
+      }
+    };
+    xhr.onerror =
+      xhr.ontimeout =
+      xhr.onabort =
+        () => {
+          signal.removeEventListener("abort", abort);
+          reject(new ApiError(0, "Envio interrompido. Tente novamente."));
+        };
+    if (signal.aborted) {
+      reject(new ApiError(0, "Envio cancelado."));
+      return;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    const form = new FormData();
+    form.append("file", image, "avatar");
+    xhr.send(form);
+  });
+}
+
+export const deleteAvatar = () => api<void>("/api/me/avatar", { method: "DELETE" });
 
 type CreateRoomInput = { name: string; hasVoice: boolean; staffOnly: boolean };
 
@@ -157,7 +225,8 @@ export const deleteMessage = (roomId: string, messageId: string) =>
     method: "DELETE",
   });
 
-export const getPresence = () => api<PresenceSnapshot>("/api/presence");
+export const getPresence = (signal: AbortSignal) =>
+  api<PresenceSnapshot>("/api/presence", { signal });
 
 export function wsUrl(): string {
   if (typeof window === "undefined") return "";

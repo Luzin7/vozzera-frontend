@@ -6,6 +6,7 @@ import {
   createRoom,
   deleteRoom,
   getCurrentUser,
+  isDisplayNameTaken,
   isUnauthorized,
   listMessages,
   listRooms,
@@ -32,6 +33,14 @@ describe("ApiError", () => {
 
   it("falls back to a default message", () => {
     expect(new ApiError(500, "").message).toBe("Erro 500");
+  });
+
+  it("carries the error code it was given", () => {
+    expect(new ApiError(422, "Nome em uso.", "display_name_taken").code).toBe("display_name_taken");
+  });
+
+  it("has no error code unless one is given", () => {
+    expect(new ApiError(422, "Nome em uso.").code).toBeNull();
   });
 });
 
@@ -61,6 +70,47 @@ describe("api", () => {
       status: 401,
       message: "Usuário ou senha incorretos.",
     });
+  });
+
+  it("reads the error code header of a rejected request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response("Esse nome pertence a outra pessoa. Escolha outro.", {
+            status: 422,
+            headers: { "X-Error-Code": "display_name_taken" },
+          }),
+      ),
+    );
+
+    await expect(api("/api/me")).rejects.toMatchObject({
+      status: 422,
+      message: "Esse nome pertence a outra pessoa. Escolha outro.",
+      code: "display_name_taken",
+    });
+  });
+
+  it("leaves the error code empty when the server sends none", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Nome muito longo.", { status: 422 })),
+    );
+
+    await expect(api("/api/me")).rejects.toMatchObject({
+      status: 422,
+      message: "Nome muito longo.",
+      code: null,
+    });
+  });
+
+  it("treats a blank error code header as no code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("falhou", { status: 500, headers: { "X-Error-Code": "  " } })),
+    );
+
+    await expect(api("/api/me")).rejects.toMatchObject({ status: 500, code: null });
   });
 
   it("returns undefined on 204", async () => {
@@ -299,6 +349,18 @@ describe("isUnauthorized", () => {
   it("does not treat server or network failures as a rejected session", () => {
     expect(isUnauthorized(new ApiError(500, "Erro ao buscar usuário"))).toBe(false);
     expect(isUnauthorized(new TypeError("Failed to fetch"))).toBe(false);
+  });
+});
+
+describe("isDisplayNameTaken", () => {
+  it("recognizes the taken display name code", () => {
+    expect(isDisplayNameTaken(new ApiError(422, "Nome em uso.", "display_name_taken"))).toBe(true);
+  });
+
+  it("does not treat other rejected profiles as a taken name", () => {
+    expect(isDisplayNameTaken(new ApiError(422, "Nome muito longo."))).toBe(false);
+    expect(isDisplayNameTaken(new ApiError(422, "Nome muito longo.", "other_code"))).toBe(false);
+    expect(isDisplayNameTaken(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 

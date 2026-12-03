@@ -6,6 +6,7 @@ import {
   awayFrame,
   inboundFrame,
   outboundFrameSchema,
+  voiceLeaveFrame,
 } from "@/lib/vozzera/ws-schema";
 
 describe("inboundFrame", () => {
@@ -23,6 +24,16 @@ describe("inboundFrame", () => {
       type,
       topic: `room:${roomId}`,
       data: { room_id: roomId },
+    });
+  });
+
+  it("builds voice.leave on the room topic with the room id and participant sid", () => {
+    expect(voiceLeaveFrame({ roomId, sid: "PA_local" })).toEqual({
+      v: 1,
+      type: "voice.leave",
+      topic: `room:${roomId}`,
+      ts: expect.any(String),
+      data: { room_id: roomId, sid: "PA_local" },
     });
   });
 
@@ -135,5 +146,50 @@ describe("message.created frame without reply_to", () => {
     expect(
       fromEvent(event as Extract<OutboundEvent, { type: "message"; action: "created" }>).replyTo,
     ).toBeNull();
+  });
+});
+
+describe("user.profile.updated frame", () => {
+  const userId = "00000000-0000-4000-8000-000000000003";
+  const frame = (data: Record<string, unknown>) => ({
+    v: 1,
+    type: "user.profile.updated",
+    topic: "__presence__",
+    ts: "2026-11-05T12:00:00.000Z",
+    data: {
+      user_id: userId,
+      username: "carol",
+      display_name: "Carol Dias",
+      avatar_url: "/api/avatars/carol?v=2",
+      status_text: "desenhando",
+      ...data,
+    },
+  });
+
+  it("carries the bio when the server sends it", () => {
+    expect(outboundFrameSchema.parse(frame({ bio: "Ilustradora." }))).toEqual({
+      type: "user.profile.updated",
+      userId,
+      username: "carol",
+      displayName: "Carol Dias",
+      avatarURL: "/api/avatars/carol?v=2",
+      statusText: "desenhando",
+      bio: "Ilustradora.",
+    });
+  });
+
+  it("carries an emptied bio", () => {
+    expect(outboundFrameSchema.parse(frame({ bio: "" }))).toMatchObject({ bio: "" });
+  });
+
+  it("leaves the bio out when an older server does not send it", () => {
+    expect(outboundFrameSchema.parse(frame({}))).toEqual({
+      type: "user.profile.updated",
+      userId,
+      username: "carol",
+      displayName: "Carol Dias",
+      avatarURL: "/api/avatars/carol?v=2",
+      statusText: "desenhando",
+    });
   });
 });

@@ -1,11 +1,16 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
 import { CameraTileVideo } from "@/components/vozzera/CameraTileVideo";
-import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 import { cameraVideoTriggerId } from "@/lib/vozzera/camera";
 import { useCameraState } from "@/lib/vozzera/camera-store";
 
-type SpotlightParticipant = { identity: string; name: string };
+type SpotlightParticipant = {
+  identity: string;
+  name: string;
+  username?: string | undefined;
+  avatarURL?: string | undefined;
+};
 
 type Props = {
   participant: SpotlightParticipant;
@@ -19,11 +24,11 @@ function SpotlightVideo({ participant }: Readonly<{ participant: SpotlightPartic
   const camera = useCameraState(participant.identity);
   if (!camera.on || !camera.track) {
     return (
-      <div
-        className={`flex h-24 w-24 items-center justify-center rounded-full font-mono text-2xl font-semibold ${avatarColorClass(participant.name)}`}
-      >
-        {initials(participant.name)}
-      </div>
+      <ProfileAvatar
+        username={participant.username ?? participant.name}
+        avatarURL={participant.avatarURL}
+        className="h-24 w-24 rounded-2xl text-2xl"
+      />
     );
   }
   return (
@@ -52,11 +57,11 @@ function SpotlightThumbnail({ participant }: Readonly<{ participant: SpotlightPa
     );
   }
   return (
-    <span
-      className={`flex h-10 w-10 items-center justify-center rounded-full font-mono text-xs font-semibold ${avatarColorClass(participant.name)}`}
-    >
-      {initials(participant.name)}
-    </span>
+    <ProfileAvatar
+      username={participant.username ?? participant.name}
+      avatarURL={participant.avatarURL}
+      className="h-10 w-10 rounded-xl text-xs"
+    />
   );
 }
 

@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef } from "react";
 
-import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
+import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
+import { ProfileCardTrigger } from "@/components/vozzera/ProfileCardTrigger";
 import {
   editorKeyAction,
   formatEditedAt,
@@ -9,7 +10,7 @@ import {
   wasEdited,
 } from "@/lib/vozzera/message-display";
 import type { ChatMessage } from "@/lib/vozzera/types";
-import { Check, MoreHorizontal, Pen, Reply, Trash2, X } from "lucide-react";
+import { Check, CornerUpLeft, MoreHorizontal, Pen, Reply, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { MessageImages } from "@/components/vozzera/MessageImages";
 import { Markdown } from "@/components/vozzera/Markdown";
 import { replyPreviewText } from "@/lib/vozzera/reply-preview";
 
@@ -25,7 +27,7 @@ function EditedLabel({ message }: Readonly<{ message: ChatMessage }>) {
   if (!wasEdited(message)) return null;
 
   return (
-    <span className="text-[11px] text-muted-foreground" title={formatEditedAt(message.updatedAt)}>
+    <span className="text-xs text-muted-foreground" title={formatEditedAt(message.updatedAt)}>
       (editado)
     </span>
   );
@@ -69,7 +71,7 @@ function MessageEditor({
           value={value}
           rows={1}
           autoComplete="off"
-          className="max-h-60 min-h-9 resize-none overflow-y-auto py-1.5 leading-5"
+          className="max-h-60 min-h-9 resize-none overflow-y-auto py-1.5 leading-5 md:text-[15px]"
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             const action = editorKeyAction({
@@ -126,14 +128,25 @@ function MessageActions({
   onEdit: () => void;
   onDelete: () => void;
 }>) {
+  const replyChosen = useRef(false);
+  const chooseReply = () => {
+    replyChosen.current = true;
+  };
+  const replyAfterMenuCloses = (event: Event) => {
+    if (!replyChosen.current) return;
+    replyChosen.current = false;
+    event.preventDefault();
+    onReply();
+  };
+
   return (
-    <div className="absolute right-0 top-1/2 -translate-y-1/2 select-none md:hidden">
+    <div className="absolute -right-2 -top-2.5 select-none md:hidden">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="group/action h-11 w-11 text-muted-foreground/70 hover:bg-transparent"
+            className="group/action h-11 w-11 text-muted-foreground hover:bg-transparent"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-md group-hover/action:bg-muted">
               <MoreHorizontal className="h-4 w-4" />
@@ -141,9 +154,9 @@ function MessageActions({
             <span className="sr-only">Ações da mensagem</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" onCloseAutoFocus={replyAfterMenuCloses}>
           {canReply && (
-            <DropdownMenuItem onClick={onReply}>
+            <DropdownMenuItem onClick={chooseReply}>
               <Reply className="h-4 w-4" />
               Responder
             </DropdownMenuItem>
@@ -189,7 +202,7 @@ function DesktopMessageActions({
       {canReply && (
         <Button
           variant="secondary"
-          className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground [&_svg]:size-4"
+          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground [&_svg]:size-4"
           onClick={onReply}
         >
           <Reply />
@@ -199,7 +212,7 @@ function DesktopMessageActions({
       {isOwnMessage && (
         <Button
           variant="secondary"
-          className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground [&_svg]:size-4"
+          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground [&_svg]:size-4"
           onClick={onEdit}
         >
           <Pen />
@@ -209,7 +222,7 @@ function DesktopMessageActions({
       {canDeleteMessage && (
         <Button
           variant="secondary"
-          className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive [&_svg]:size-4"
+          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive [&_svg]:size-4"
           onClick={onDelete}
         >
           <Trash2 />
@@ -260,36 +273,51 @@ export const MessageItem = memo(function MessageItem({
     <li
       data-message-id={message.id}
       tabIndex={-1}
-      className={`rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${grouped ? "" : "pt-3"} ${!isLast ? "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]" : ""}`}
+      className={`rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${grouped ? "" : "pt-4"} ${!isLast ? "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]" : ""}`}
     >
-      <div className="group relative flex gap-2 rounded-md px-1 py-0.5 hover:z-10 hover:bg-muted/40 sm:gap-3 sm:px-2">
-        <div className="w-9 shrink-0">
+      <div className="group relative flex gap-3 rounded-md px-1 py-0.5 hover:z-10 hover:bg-muted/40 sm:gap-4 sm:px-2">
+        <div className="w-10 shrink-0">
           {grouped ? (
             <time
               dateTime={message.createdAt}
               title={formatMessageDateTime(message.createdAt)}
-              className="block pt-1 text-right text-[10px] leading-5 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-60"
+              className="block pt-0.5 text-right text-[11px] leading-5 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-60"
             >
               {formatMessageTime(message.createdAt)}
             </time>
           ) : (
-            <div
-              className={`flex h-9 w-9 items-center justify-center rounded-md font-mono text-xs font-semibold ${avatarColorClass(message.username)}`}
+            <ProfileCardTrigger
+              userId={message.userId}
+              username={message.username}
+              displayName={message.displayName}
+              pointerOnly
+              className="block rounded-xl transition-opacity hover:opacity-80 motion-reduce:transition-none"
             >
-              {initials(message.username)}
-            </div>
+              <ProfileAvatar
+                username={message.username}
+                avatarURL={message.avatarURL}
+                className="h-10 w-10 rounded-xl text-sm"
+              />
+            </ProfileCardTrigger>
           )}
         </div>
 
         <div className="relative min-w-0 flex-1 md:min-h-6">
           {!grouped && (
-            <div className="flex items-baseline gap-2">
-              <span className="text-sm font-semibold text-foreground">{message.username}</span>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <ProfileCardTrigger
+                userId={message.userId}
+                username={message.username}
+                displayName={message.displayName}
+                className="min-w-0 truncate rounded-sm text-[15px] font-semibold text-foreground hover:text-primary hover:underline"
+              >
+                {message.displayName || message.username}
+              </ProfileCardTrigger>
 
               <time
                 dateTime={message.createdAt}
                 title={formatMessageDateTime(message.createdAt)}
-                className="text-[11px] text-muted-foreground"
+                className="shrink-0 text-xs text-muted-foreground"
               >
                 {formatMessageTime(message.createdAt)}
               </time>
@@ -309,8 +337,12 @@ export const MessageItem = memo(function MessageItem({
           )}
 
           {message.replyTo && (
-            <div className="mb-1 flex min-w-0 max-w-full items-center gap-1.5 border-l-2 border-primary/60 bg-muted/40 px-2 py-0.5 text-xs">
-              <span className="shrink-0 font-medium text-foreground/80">
+            <div className="mb-1 flex min-w-0 max-w-full items-center gap-1.5 text-xs">
+              <CornerUpLeft
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="max-w-[40%] shrink-0 truncate font-semibold text-foreground/80">
                 @{message.replyTo.username}
               </span>
               <span className="min-w-0 flex-1 truncate text-muted-foreground">
@@ -329,9 +361,16 @@ export const MessageItem = memo(function MessageItem({
             />
           ) : (
             <div
-              className={`relative text-sm leading-relaxed text-foreground/90 ${hasActions ? "pr-12 md:pr-0" : ""}`}
+              className={`relative text-[15px] leading-normal text-foreground/90 ${hasActions ? "pr-9 md:pr-0" : ""}`}
             >
-              <Markdown content={message.content} onRoomClick={onRoomClick} />
+              <div className="[&>:not(pre)]:max-w-[70ch]">
+                <Markdown content={message.content} onRoomClick={onRoomClick} />
+              </div>
+              {message.attachments && message.attachments.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <MessageImages attachments={message.attachments} />
+                </div>
+              )}
               {grouped && <EditedLabel message={message} />}
               {hasActions && (
                 <MessageActions

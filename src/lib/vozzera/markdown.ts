@@ -348,3 +348,23 @@ export function parseBlocks(input: string): Block[] {
 
   return blocks;
 }
+
+function inlinePlainText(nodes: Inline[]): string {
+  return nodes.map(inlineNodePlainText).join("");
+}
+
+function inlineNodePlainText(node: Inline): string {
+  if (node.kind === "text" || node.kind === "code") return node.text;
+  if (node.kind === "room") return `${ROOM_DELIMITER}${node.roomName}`;
+  return inlinePlainText(node.children);
+}
+
+function blockPlainText(block: Block): string {
+  if (block.kind === "code") return block.text;
+  if (block.kind === "list") return block.items.map(inlinePlainText).join("\n");
+  return inlinePlainText(block.children);
+}
+
+export function markdownPlainText(input: string): string {
+  return parseBlocks(input).map(blockPlainText).join("\n");
+}

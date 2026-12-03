@@ -6,6 +6,7 @@ import {
   type InboundEvent,
   type InboundEventType,
   type OutboundEvent,
+  type VoiceLeave,
 } from "@/lib/vozzera/types";
 
 export const MAX_FRAME_BYTES = MAX_MESSAGE_LENGTH + 4096;
@@ -15,10 +16,12 @@ export function inboundFrame(
   roomId: string,
   content?: string,
   replyToMessageId?: string,
+  attachmentIds?: string[],
 ): InboundEvent {
   const data: InboundEvent["data"] = { room_id: roomId };
   if (content !== undefined) data.content = content;
   if (replyToMessageId) data.reply_to_message_id = replyToMessageId;
+  if (attachmentIds?.length) data.attachment_ids = attachmentIds;
 
   return {
     v: 1,
@@ -26,6 +29,16 @@ export function inboundFrame(
     topic: `room:${roomId}`,
     ts: new Date().toISOString(),
     data,
+  };
+}
+
+export function voiceLeaveFrame({ roomId, sid }: VoiceLeave): InboundEvent {
+  return {
+    v: 1,
+    type: "voice.leave",
+    topic: `room:${roomId}`,
+    ts: new Date().toISOString(),
+    data: { room_id: roomId, sid },
   };
 }
 
@@ -90,9 +103,22 @@ const messageCreatedData = z.object({
   room_id: uuid,
   user_id: uuid,
   username: z.string(),
+  display_name: z.string().optional(),
+  avatar_url: z.string().optional(),
   content: z.string(),
   created_at: timestamp,
   reply_to: replyPreview.nullable().default(null),
+  attachments: z
+    .array(
+      z.object({
+        id: uuid,
+        content_type: z.string(),
+        size_bytes: z.number(),
+        url: z.string().url(),
+        url_expires_at: timestamp,
+      }),
+    )
+    .default([]),
 });
 
 const messageUpdatedData = z.object({
@@ -110,7 +136,12 @@ const messageDeletedData = z.object({
 });
 
 const typingData = z.object({ user_id: uuid, username: z.string() });
-const participant = z.object({ sid: z.string(), user_id: z.string(), username: z.string() });
+const participant = z.object({
+  sid: z.string(),
+  user_id: z.string(),
+  username: z.string(),
+  streaming: z.boolean().optional(),
+});
 
 function roomIdFromTopic(topic: string): string {
   return topic.slice("room:".length);
@@ -238,6 +269,27 @@ const systemErrorFrame = envelope(
 const presenceTopic = z.literal("__presence__");
 const presenceUserData = z.object({ user_id: z.string(), username: z.string() });
 
+const profileUpdatedFrame = envelope(
+  "user.profile.updated",
+  presenceTopic,
+  z.object({
+    user_id: uuid,
+    username: z.string(),
+    display_name: z.string(),
+    avatar_url: z.string(),
+    status_text: z.string(),
+    bio: z.string().optional(),
+  }),
+).transform((frame): OutboundEvent => ({
+  type: "user.profile.updated",
+  userId: frame.data.user_id,
+  username: frame.data.username,
+  displayName: frame.data.display_name,
+  avatarURL: frame.data.avatar_url,
+  statusText: frame.data.status_text,
+  ...(frame.data.bio !== undefined && { bio: frame.data.bio }),
+}));
+
 const userOnlineFrame = envelope("user.online", presenceTopic, presenceUserData).transform(
   (frame): OutboundEvent => ({
     type: "user.online",
@@ -287,6 +339,7 @@ export const outboundFrameSchema = z.union([
   messageDeletedFrame,
   typingFrame,
   presenceFrame,
+  profileUpdatedFrame,
   userOnlineFrame,
   userOfflineFrame,
   presenceSnapshotFrame,
