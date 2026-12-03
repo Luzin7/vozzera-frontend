@@ -198,7 +198,7 @@ export function CameraStage({
   if (!selected) return null;
 
   return (
-    <div className="flex min-h-0 shrink-0 flex-col">
+    <div className="flex w-full min-w-0 shrink-0 flex-col">
       <div className="relative mx-3 mt-3 flex aspect-[4/3] max-h-[38dvh] items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
         <StageSurface participant={selected} />
         <span className="absolute bottom-2 left-2 z-20 flex items-center gap-1 rounded bg-background/80 px-2 py-1 text-xs">
