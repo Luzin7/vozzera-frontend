@@ -156,11 +156,13 @@ function preferredStageIdentity(
   );
 }
 
+const DEFAULT_STAGE_CONTEXT: CameraStageContext = { pinned: false, speakingIdentity: null };
+
 export function nextStageSelection(
   previous: CameraStageSelection,
   currentIdentity: string | null,
   participants: readonly CameraParticipant[],
-  context: CameraStageContext = { pinned: false, speakingIdentity: null },
+  context: CameraStageContext = DEFAULT_STAGE_CONTEXT,
 ): string | null {
   const current = participants.find((participant) => participant.identity === currentIdentity);
   if (!current) return preferredStageIdentity(participants, context.speakingIdentity);

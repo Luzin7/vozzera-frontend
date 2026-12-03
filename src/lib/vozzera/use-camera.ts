@@ -437,7 +437,7 @@ export function useCamera({ roomRef, deviceCount }: UseCameraOptions) {
       const action = cameraPageAction(document.hidden);
       if (action === "keep") return;
       const track = trackRef.current;
-      if (!track || track.mediaStreamTrack.readyState !== "ended") return;
+      if (track?.mediaStreamTrack.readyState !== "ended") return;
       handleLocalTrackEnded(track, track.mediaStreamTrack);
     };
     document.addEventListener("visibilitychange", onVisibilityChange);

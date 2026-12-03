@@ -463,12 +463,9 @@ export function VoiceCallView({
         )}
 
         {cameraMessage && (
-          <div
-            role="status"
-            className="border-t border-border px-4 py-2 text-center text-xs text-muted-foreground"
-          >
+          <output className="border-t border-border px-4 py-2 text-center text-xs text-muted-foreground">
             {cameraMessage}
-          </div>
+          </output>
         )}
         {showHealth && (
           <div
