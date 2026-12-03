@@ -462,7 +462,7 @@ describe("shouldRecordActivity", () => {
 describe("copy", () => {
   it("warns about leaving when alone and about being away otherwise", () => {
     expect(inactivityWarningTextFor(true, "warn")).toBe(
-      "Você vai sair da call em 60 segundos por inatividade.",
+      "Você vai sair da chamada em 60 segundos por inatividade.",
     );
     expect(inactivityWarningTextFor(false, "warn")).toBe(
       "Você vai ficar ausente em 60 segundos por inatividade.",
@@ -471,7 +471,7 @@ describe("copy", () => {
 
   it("shortens the countdown on the urgent tier", () => {
     expect(inactivityWarningTextFor(true, "warn-urgent")).toBe(
-      "Você vai sair da call em 30 segundos por inatividade.",
+      "Você vai sair da chamada em 30 segundos por inatividade.",
     );
     expect(inactivityWarningTextFor(false, "warn-urgent")).toBe(
       "Você vai ficar ausente em 30 segundos por inatividade.",
@@ -479,8 +479,8 @@ describe("copy", () => {
   });
 
   it("maps exit reasons to the notice text", () => {
-    expect(exitNoticeTextFor("inactivity")).toBe("Você saiu da call por inatividade");
-    expect(exitNoticeTextFor("room_empty")).toBe("Você saiu da call por inatividade");
+    expect(exitNoticeTextFor("inactivity")).toBe("Você saiu da chamada por inatividade");
+    expect(exitNoticeTextFor("room_empty")).toBe("Você saiu da chamada por inatividade");
     expect(exitNoticeTextFor("connection")).toBe("A conexão de voz caiu.");
   });
 });

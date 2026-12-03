@@ -177,7 +177,7 @@ export function MicSettings({
         </Select>
         {micDevices.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            Nenhum microfone encontrado. Entre num canal de voz para liberar a lista.
+            Nenhum microfone encontrado. Entre numa chamada para liberar a lista.
           </p>
         )}
       </div>

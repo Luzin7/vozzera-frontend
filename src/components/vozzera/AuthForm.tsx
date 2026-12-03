@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AccountCreatedToast } from "@/components/vozzera/AccountCreatedToast";
 import { ForgotPasswordForm } from "@/components/vozzera/ForgotPasswordForm";
+import { PapoPose } from "@/components/vozzera/PapoPose";
 import { login, register } from "@/lib/vozzera/api";
 import { authFormErrorMessageFor } from "@/lib/vozzera/auth-errors";
 import {
@@ -19,6 +22,12 @@ import {
 } from "@/lib/vozzera/types";
 
 type Mode = "login" | "register" | "forgot";
+
+const ACCOUNT_CREATED_TOAST = {
+  id: "account-created",
+  position: "top-center",
+  duration: 6000,
+} as const;
 
 function identifierLabelFor(mode: Mode): string {
   if (mode === "login") return "Usuário ou email";
@@ -104,6 +113,8 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
         setPassword("");
         return;
       }
+      if (mode === "register")
+        toast(<AccountCreatedToast username={result.username} />, ACCOUNT_CREATED_TOAST);
       onAuthenticated(result.username);
     } finally {
       setBusy(false);
@@ -116,10 +127,8 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/15 font-mono text-lg font-bold text-primary">
-            VZ
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Vozzera</h1>
+          <PapoPose pose={registeredNotice ? "festa" : "oi"} className="mx-auto -mb-1 h-28 w-28" />
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Vozzera</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Servidor privado de texto e voz. Só pra quem tem convite.
           </p>
@@ -167,6 +176,11 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
                     autoComplete="username"
                     onChange={(e) => setUsername(e.target.value)}
                   />
+                  {mode === "register" && (
+                    <p className="text-xs text-muted-foreground">
+                      O nome de usuário é fixo; você poderá escolher um nome de exibição depois.
+                    </p>
+                  )}
                 </div>
 
                 {mode === "register" && (

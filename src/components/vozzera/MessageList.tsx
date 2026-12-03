@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { MessageItem } from "@/components/vozzera/MessageItem";
+import { Papo } from "@/components/vozzera/Papo";
+import { TypingIndicator } from "@/components/vozzera/TypingIndicator";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function olderStatusText(history: OlderHistory): string {
@@ -47,6 +49,7 @@ export const MessageList = memo(function MessageList({
   olderHistory,
   onLoadOlder,
   searchQuery = "",
+  showEmptyMascot = true,
 }: Readonly<{
   messages: ChatMessage[];
   loading: boolean;
@@ -65,6 +68,7 @@ export const MessageList = memo(function MessageList({
   olderHistory?: OlderHistory | undefined;
   onLoadOlder?: ((roomId: string) => void) | undefined;
   searchQuery?: string;
+  showEmptyMascot?: boolean;
 }>) {
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -284,8 +288,8 @@ export const MessageList = memo(function MessageList({
     return (
       <div className="min-w-0 flex-1 overflow-hidden px-2 py-4 sm:px-4">
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-          <div key={i} className="mb-4 flex gap-2 px-1 sm:gap-3 sm:px-2">
-            <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
+          <div key={i} className="mb-4 flex gap-3 px-1 sm:gap-4 sm:px-2">
+            <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
             <div className="min-w-0 flex-1 space-y-2 pt-1">
               <Skeleton className="h-3 w-24" />
               <Skeleton className="h-3 w-3/4" />
@@ -301,7 +305,7 @@ export const MessageList = memo(function MessageList({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-base font-medium text-foreground">
               Não consegui carregar o histórico de #{roomName}
             </p>
             <Button
@@ -323,17 +327,13 @@ export const MessageList = memo(function MessageList({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div>
-            <p className="text-sm font-medium text-foreground">Nenhuma mensagem encontrada</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="text-base font-medium text-foreground">Nenhuma mensagem encontrada</p>
+            <p className="mt-1 text-[15px] text-muted-foreground">
               Nada no histórico carregado combina com “{searchTerm}”.
             </p>
           </div>
         </div>
-        {typingText && (
-          <p className="px-4 pb-2 text-xs text-muted-foreground" aria-live="polite">
-            {typingText}
-          </p>
-        )}
+        <TypingIndicator text={typingText} />
       </div>
     );
   }
@@ -343,15 +343,14 @@ export const MessageList = memo(function MessageList({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div>
-            <p className="text-sm font-medium text-foreground">Silêncio absoluto em #{roomName}</p>
-            <p className="mt-1 text-sm text-muted-foreground">Manda a primeira mensagem.</p>
+            {showEmptyMascot && <Papo size={48} className="mx-auto mb-3" />}
+            <p className="text-base font-medium text-foreground">
+              Silêncio absoluto em #{roomName}
+            </p>
+            <p className="mt-1 text-[15px] text-muted-foreground">Manda a primeira mensagem.</p>
           </div>
         </div>
-        {typingText && (
-          <p className="px-4 pb-2 text-xs text-muted-foreground" aria-live="polite">
-            {typingText}
-          </p>
-        )}
+        <TypingIndicator text={typingText} />
       </div>
     );
   }
@@ -457,17 +456,13 @@ export const MessageList = memo(function MessageList({
         <button
           type="button"
           onClick={scrollToBottom}
-          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-md"
+          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-md"
         >
           Ir para a última mensagem
         </button>
       )}
 
-      {typingText && (
-        <p className="px-4 pb-2 text-xs text-muted-foreground" aria-live="polite">
-          {typingText}
-        </p>
-      )}
+      <TypingIndicator text={typingText} />
 
       <AlertDialog
         open={deleteTarget !== null}

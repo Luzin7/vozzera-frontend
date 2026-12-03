@@ -183,3 +183,59 @@ describe("MessageComposer image confirmation", () => {
     );
   });
 });
+
+describe("MessageComposer reply focus", () => {
+  it("focuses the input when a reply is chosen", () => {
+    const props = {
+      roomId: "room",
+      roomName: "geral",
+      drafts: createDraftStore(),
+      disabled: false,
+      onSend: vi.fn(),
+      onTypingChange: vi.fn(),
+    };
+    const replyingTo: ChatMessage = {
+      id: "message",
+      roomId: "room",
+      userId: "user",
+      username: "bia",
+      content: "Oi",
+      createdAt: "2026-01-01T12:00:00Z",
+      updatedAt: "",
+      replyTo: null,
+    };
+    const view = render(createElement(MessageComposer, props));
+    const input = view.getByRole("textbox");
+    input.blur();
+    view.rerender(createElement(MessageComposer, { ...props, replyingTo }));
+    expect(document.activeElement).toBe(input);
+  });
+});
+
+describe("MessageComposer reply banner", () => {
+  it("shows the quoted message without the markdown markers", () => {
+    const replyingTo: ChatMessage = {
+      id: "message",
+      roomId: "room",
+      userId: "user",
+      username: "bia",
+      content: "**resenha**",
+      createdAt: "2026-01-01T12:00:00Z",
+      updatedAt: "",
+      replyTo: null,
+    };
+    const view = render(
+      createElement(MessageComposer, {
+        roomId: "room",
+        roomName: "geral",
+        drafts: createDraftStore(),
+        disabled: false,
+        onSend: vi.fn(),
+        onTypingChange: vi.fn(),
+        replyingTo,
+      }),
+    );
+
+    expect(view.getByText("resenha")).toBeTruthy();
+  });
+});

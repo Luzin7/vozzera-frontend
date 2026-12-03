@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { api, ApiError } from "@/lib/vozzera/api";
 import { stopIdleDetection } from "@/lib/vozzera/idle-detection";
 import type { VoiceLeave } from "@/lib/vozzera/types";
 import { useVoice } from "@/lib/vozzera/useVoice";
@@ -11,16 +12,28 @@ const fakeLiveKit = vi.hoisted(() => {
 
   class FakeRoom {
     static instances: FakeRoom[] = [];
+    static createTracks = vi.fn(async () => [
+      {
+        setAudioContext: () => undefined,
+        stop: () => undefined,
+        setProcessor: async (processor: { init: () => Promise<void> }) => {
+          await processor.init();
+        },
+        stopProcessor: async () => undefined,
+      },
+    ]);
+    static publishTrack = vi.fn(async () => undefined);
+    static setMicrophoneEnabled = vi.fn(async (_enabled: boolean) => undefined);
 
     remoteParticipants = new Map<string, never>();
     localParticipant = {
       sid: "PA_local",
       identity: "me",
       name: "me",
-      createTracks: async () => [{ setAudioContext: () => undefined, stop: () => undefined }],
-      publishTrack: async () => undefined,
+      createTracks: () => FakeRoom.createTracks(),
+      publishTrack: () => FakeRoom.publishTrack(),
       publishData: async () => undefined,
-      setMicrophoneEnabled: async () => undefined,
+      setMicrophoneEnabled: (enabled: boolean) => FakeRoom.setMicrophoneEnabled(enabled),
       getTrackPublication: () => undefined,
       on: () => undefined,
       off: () => undefined,
@@ -38,6 +51,12 @@ const fakeLiveKit = vi.hoisted(() => {
       return room;
     }
 
+    static latest(): FakeRoom {
+      const room = FakeRoom.instances.at(-1);
+      if (!room) throw new Error("useVoice did not create a room");
+      return room;
+    }
+
     on() {
       return this;
     }
@@ -49,6 +68,17 @@ const fakeLiveKit = vi.hoisted(() => {
 
   return { FakeRoom };
 });
+
+const fakeKrisp = vi.hoisted(() => ({
+  isSupported: vi.fn(() => false),
+  init: vi.fn(async () => undefined),
+  setEnabled: vi.fn(async (_enabled: boolean) => undefined),
+}));
+
+vi.mock("@livekit/krisp-noise-filter", () => ({
+  isKrispNoiseFilterSupported: () => fakeKrisp.isSupported(),
+  KrispNoiseFilter: () => ({ init: fakeKrisp.init, setEnabled: fakeKrisp.setEnabled }),
+}));
 
 vi.mock("livekit-client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("livekit-client")>();
@@ -152,6 +182,184 @@ describe("useVoice idle detection lifecycle", () => {
     });
 
     expect(vi.mocked(stopIdleDetection)).toHaveBeenCalled();
+  });
+});
+
+const BLOCKED_MICROPHONE = {
+  roomId: "r1",
+  title: "O navegador bloqueou o microfone",
+  detail: "Libere o acesso nas permissões do site e tente de novo.",
+  canListenOnly: true,
+};
+
+function blockMicrophoneOnce() {
+  fakeLiveKit.FakeRoom.createTracks.mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
+}
+
+async function failToJoin(roomId: string) {
+  blockMicrophoneOnce();
+  const hook = renderHook(() => useVoice());
+
+  await act(async () => {
+    await hook.result.current.connect(roomId);
+  });
+
+  return hook;
+}
+
+async function joinListenOnly(roomId: string) {
+  const hook = renderHook(() => useVoice());
+
+  await act(async () => {
+    await hook.result.current.connect(roomId, { listenOnly: true });
+  });
+
+  return hook;
+}
+
+describe("useVoice join failure", () => {
+  it("exposes a blocked microphone as a failure of that room", async () => {
+    const { result } = await failToJoin("r1");
+
+    expect(result.current.joinFailure).toEqual(BLOCKED_MICROPHONE);
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("leaves the failure out of the toast error", async () => {
+    const { result } = await failToJoin("r1");
+
+    expect(result.current.error).toBeNull();
+  });
+
+  it("refuses listen-only when the server rejects the join", async () => {
+    vi.mocked(api).mockRejectedValueOnce(new ApiError(404, "Sala não encontrada"));
+    const { result } = renderHook(() => useVoice());
+
+    await act(async () => {
+      await result.current.connect("r1");
+    });
+
+    expect(result.current.joinFailure).toEqual({
+      roomId: "r1",
+      title: "Não consegui entrar na chamada",
+      detail: "Sala não encontrada",
+      canListenOnly: false,
+    });
+  });
+
+  it("clears the failure when the next join starts", async () => {
+    const { result } = await failToJoin("r1");
+
+    await act(async () => {
+      await result.current.connect("r1");
+    });
+
+    expect(result.current.joinFailure).toBeNull();
+    expect(result.current.status).toBe("connected");
+  });
+
+  it("clears the failure on disconnect", async () => {
+    const { result } = await failToJoin("r1");
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+
+    expect(result.current.joinFailure).toBeNull();
+  });
+
+  it("reports a failed return from away as a toast error", async () => {
+    const { result } = await joinRoom("r1");
+    await act(async () => {
+      await result.current.goAway("idle");
+    });
+    blockMicrophoneOnce();
+
+    await act(async () => {
+      await result.current.returnToRoom();
+    });
+
+    expect(result.current.status).toBe("away");
+    expect(result.current.joinFailure).toBeNull();
+    expect(result.current.error).toBe(
+      "O navegador bloqueou o microfone. Libere o acesso nas permissões do site e tente de novo.",
+    );
+  });
+});
+
+describe("useVoice listen-only", () => {
+  it("joins muted without requesting the microphone", async () => {
+    const { result } = await joinListenOnly("r1");
+
+    expect(result.current.status).toBe("connected");
+    expect(result.current.micEnabled).toBe(false);
+    expect(fakeLiveKit.FakeRoom.createTracks).not.toHaveBeenCalled();
+    expect(fakeLiveKit.FakeRoom.publishTrack).not.toHaveBeenCalled();
+    expect(fakeLiveKit.FakeRoom.setMicrophoneEnabled).not.toHaveBeenCalled();
+  });
+
+  it("requests the microphone when the user turns it on later", async () => {
+    const { result } = await joinListenOnly("r1");
+
+    await act(async () => {
+      result.current.toggleMic();
+    });
+
+    expect(fakeLiveKit.FakeRoom.setMicrophoneEnabled.mock.calls).toEqual([[true]]);
+    expect(result.current.micEnabled).toBe(true);
+  });
+
+  it("returns from away without requesting the microphone", async () => {
+    const { result } = await joinListenOnly("r1");
+    await act(async () => {
+      await result.current.goAway("idle");
+    });
+
+    await act(async () => {
+      await result.current.returnToRoom();
+    });
+
+    expect(result.current.status).toBe("connected");
+    expect(fakeLiveKit.FakeRoom.createTracks).not.toHaveBeenCalled();
+  });
+
+  it("requests the microphone on return once it was turned on", async () => {
+    const { result } = await joinListenOnly("r1");
+    await act(async () => {
+      result.current.toggleMic();
+    });
+    await act(async () => {
+      await result.current.goAway("idle");
+    });
+
+    await act(async () => {
+      await result.current.returnToRoom();
+    });
+
+    expect(fakeLiveKit.FakeRoom.createTracks).toHaveBeenCalledTimes(1);
+  });
+});
+
+function failNoiseFilterModelOnce() {
+  fakeKrisp.isSupported.mockReturnValueOnce(true);
+  fakeKrisp.init.mockRejectedValueOnce(new Error("krisp model download failed"));
+}
+
+describe("useVoice noise filter failure", () => {
+  it("joins without the filter when the model fails to load", async () => {
+    failNoiseFilterModelOnce();
+    const { result } = renderHook(() => useVoice());
+
+    await act(async () => {
+      await result.current.connect("r1");
+    });
+
+    expect(result.current.status).toBe("connected");
+    expect(result.current.joinFailure).toBeNull();
+    expect(result.current.noiseFilter).toBe(false);
+    expect(result.current.error).toBe(
+      "Não consegui ativar a redução de ruído. Você entrou sem ela.",
+    );
   });
 });
 

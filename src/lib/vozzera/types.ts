@@ -15,6 +15,10 @@ export type CurrentUser = {
   username: string;
   role: UserRole;
   email: string;
+  display_name?: string;
+  bio?: string;
+  status_text?: string;
+  avatar_url?: string;
 };
 
 export type UpdateEmailResponse = {
@@ -43,6 +47,8 @@ export type HistoryMessage = {
   updated_at?: string;
   user_id: string;
   username: string;
+  display_name?: string;
+  avatar_url?: string;
   reply_to?: ReplyPreview | null;
   attachments?: ChatAttachment[];
 };
@@ -100,6 +106,7 @@ export type VoiceParticipant = {
   sid: string;
   user_id: string;
   username: string;
+  streaming?: boolean | undefined;
 };
 
 export type OutboundEvent =
@@ -124,6 +131,8 @@ export type OutboundEvent =
       room_id: string;
       user_id: string;
       username: string;
+      display_name?: string | undefined;
+      avatar_url?: string | undefined;
       content: string;
       created_at: string;
       updated_at?: string;
@@ -146,6 +155,15 @@ export type OutboundEvent =
       room_id: string;
       user_id: string;
       updated_at?: string;
+    }
+  | {
+      type: "user.profile.updated";
+      userId: string;
+      username: string;
+      displayName: string;
+      avatarURL: string;
+      statusText: string;
+      bio?: string;
     }
   | {
       type: "user.online";
@@ -208,8 +226,20 @@ export type PresenceSnapshot = {
   online: number;
   offline: number;
   total: number;
-  online_users?: Array<{ user_id: string; username: string }>;
-  offline_users?: Array<{ user_id: string; username: string }>;
+  online_users?: Array<{
+    user_id: string;
+    username: string;
+    display_name?: string;
+    avatar_url?: string;
+    status_text?: string;
+  }>;
+  offline_users?: Array<{
+    user_id: string;
+    username: string;
+    display_name?: string;
+    avatar_url?: string;
+    status_text?: string;
+  }>;
 };
 
 export type VoiceTokenResponse = {
@@ -223,6 +253,8 @@ export type ChatMessage = {
   roomId: string;
   userId: string;
   username: string;
+  displayName?: string;
+  avatarURL?: string;
   content: string;
   createdAt: string;
   updatedAt: string;
@@ -235,6 +267,8 @@ export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => (
   roomId,
   userId: m.user_id,
   username: m.username,
+  displayName: m.display_name ?? "",
+  avatarURL: m.avatar_url ?? "",
   content: m.content,
   createdAt: m.created_at,
   updatedAt: m.updated_at ?? "",
@@ -249,6 +283,8 @@ export const fromEvent = (
   roomId: e.room_id,
   userId: e.user_id,
   username: e.username,
+  displayName: e.display_name ?? "",
+  avatarURL: e.avatar_url ?? "",
   content: e.content,
   createdAt: e.created_at,
   updatedAt: e.updated_at ?? "",
