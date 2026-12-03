@@ -1,43 +1,54 @@
 {
-  "version": "v1.25.0",
-  "releasedAt": "2026-11-09",
+  "version": "v1.26.0",
+  "releasedAt": "2026-12-03",
   "items": [
     {
-      "title": "feat: search loaded room history and add command palette",
+      "title": "feat(perfil): integra perfil ao design aprovado",
       "kind": "feat",
-      "pr": 203,
-      "summary": "Achou rapidinho! Agora tem busca dentro do chat e um menu de atalhos: Ctrl/Cmd+K pra pular de sala, abrir os ajustes, ligar ou desligar as notificações e cair direto na busca."
+      "pr": 217,
+      "summary": "Deixa o perfil com a sua cara! Escolha sua foto, seu nome de exibição e conte um pouco sobre você. Seu nome de usuário continua lá pra galera te encontrar."
     },
     {
-      "title": "feat(chat): reply to a message from the frozen snapshot",
+      "title": "feat(chat): adicionar envio de imagens",
       "kind": "feat",
-      "pr": 202,
-      "summary": "Respondeu, ficou claro! Agora dá pra apontar a mensagem que você quer responder: ela aparece citada em cima do campo de texto, com quem falou e um pedaço do que foi dito, e dá pra cancelar antes de enviar."
+      "pr": 216,
+      "summary": "Manda a imagem no chat! Print, meme ou aquela foto que precisava ser compartilhada: escolha no aparelho ou só copie e cole na conversa. Pode mandar até 10 de uma vez!"
+    },
+    {
+      "title": "feat(voice): adicionar câmera às salas de voz",
+      "kind": "feat",
+      "pr": 213,
+      "summary": "A resenha agora tem câmera! Quer ver a reação da galera em tempo real? Agora dá pra ligar a câmera na call, ampliar o vídeo de quem tá com você e trocar entre as câmeras do celular sem interromper o papo."
     }
   ],
   "next": {
-    "items": [
-      {
-        "title": "feat(perfil): integra perfil ao design aprovado",
-        "kind": "feat",
-        "pr": 217,
-        "summary": "Deixa o perfil com a sua cara! Escolha sua foto, seu nome de exibição e conte um pouco sobre você. Seu nome de usuário continua lá pra galera te encontrar."
-      },
-      {
-        "title": "feat(chat): adicionar envio de imagens",
-        "kind": "feat",
-        "pr": 216,
-        "summary": "Manda a imagem no chat! Print, meme ou aquela foto que precisava ser compartilhada: escolha no aparelho ou só copie e cole na conversa. Pode mandar até 10 de uma vez!"
-      },
-      {
-        "title": "feat(voice): adicionar câmera às salas de voz",
-        "kind": "feat",
-        "pr": 213,
-        "summary": "A resenha agora tem câmera! Quer ver a reação da galera em tempo real? Agora dá pra ligar a câmera na call, ampliar o vídeo de quem tá com você e trocar entre as câmeras do celular sem interromper o papo."
-      }
-    ]
+    "items": []
   },
   "releases": [
+    {
+      "version": "v1.26.0",
+      "releasedAt": "2026-12-03",
+      "items": [
+        {
+          "title": "feat(perfil): integra perfil ao design aprovado",
+          "kind": "feat",
+          "pr": 217,
+          "summary": "Deixa o perfil com a sua cara! Escolha sua foto, seu nome de exibição e conte um pouco sobre você. Seu nome de usuário continua lá pra galera te encontrar."
+        },
+        {
+          "title": "feat(chat): adicionar envio de imagens",
+          "kind": "feat",
+          "pr": 216,
+          "summary": "Manda a imagem no chat! Print, meme ou aquela foto que precisava ser compartilhada: escolha no aparelho ou só copie e cole na conversa. Pode mandar até 10 de uma vez!"
+        },
+        {
+          "title": "feat(voice): adicionar câmera às salas de voz",
+          "kind": "feat",
+          "pr": 213,
+          "summary": "A resenha agora tem câmera! Quer ver a reação da galera em tempo real? Agora dá pra ligar a câmera na call, ampliar o vídeo de quem tá com você e trocar entre as câmeras do celular sem interromper o papo."
+        }
+      ]
+    },
     {
       "version": "v1.25.0",
       "releasedAt": "2026-11-09",
