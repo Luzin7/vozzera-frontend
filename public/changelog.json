@@ -18,9 +18,21 @@
   "next": {
     "items": [
       {
+        "title": "feat(perfil): integra perfil ao design aprovado",
+        "kind": "feat",
+        "pr": 217,
+        "summary": ""
+      },
+      {
         "title": "feat(chat): adicionar envio de imagens",
         "kind": "feat",
         "pr": 216,
+        "summary": ""
+      },
+      {
+        "title": "feat(voice): adicionar câmera às salas de voz",
+        "kind": "feat",
+        "pr": 213,
         "summary": ""
       }
     ]
