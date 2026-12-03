@@ -36,6 +36,7 @@ const openViewer = (position = 0) => fireEvent.click(thumbnails()[position] as H
 const viewer = () => screen.getByRole("dialog", { name: "Imagem anexada" });
 const viewerImage = () => within(viewer()).getByRole("img", { name: IMAGE_ALT });
 const viewerButton = (name: string) => within(viewer()).getByRole("button", { name });
+const viewerBackdrop = () => viewer().querySelector('button[aria-hidden="true"]') as HTMLElement;
 const shownViewerButtons = () =>
   within(viewer())
     .getAllByRole("button")
@@ -122,7 +123,7 @@ describe("MessageImages viewer", () => {
     renderImages("image-1");
     openViewer();
 
-    fireEvent.click(viewerImage().parentElement as HTMLElement);
+    fireEvent.click(viewerBackdrop());
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

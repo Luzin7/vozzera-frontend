@@ -259,7 +259,7 @@ export const RoomSidebar = memo(function RoomSidebar({
         <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 pr-16 md:pr-4">
           <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-sidebar-foreground">
             <img src="/icons/glyph.svg" alt="" className="h-7 w-7" />
-            Vozzera
+            <span>Vozzera</span>
           </span>
         </div>
         <nav className="flex-1 space-y-5 overflow-y-auto p-2">
@@ -300,7 +300,7 @@ export const RoomSidebar = memo(function RoomSidebar({
       <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 pr-16 md:pr-4">
         <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-sidebar-foreground">
           <img src="/icons/glyph.svg" alt="" className="h-7 w-7" />
-          Vozzera
+          <span>Vozzera</span>
         </span>
         {canManageRooms && (
           <Button

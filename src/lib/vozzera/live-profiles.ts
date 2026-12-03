@@ -67,7 +67,7 @@ export function applyProfileUpdates(
   profiles: LiveProfiles,
   updates: ProfileUpdate[],
 ): LiveProfiles {
-  return updates.reduce(applyProfileUpdate, profiles);
+  return updates.reduce((next, update) => applyProfileUpdate(next, update), profiles);
 }
 
 export function profileUpdateFromUser(user: UserWithProfile): ProfileUpdate {
@@ -115,7 +115,7 @@ export function updateMessageProfilesWith(
   messages: MessagesByRoom,
   updates: ProfileUpdate[],
 ): MessagesByRoom {
-  return updates.reduce(updateMessageProfiles, messages);
+  return updates.reduce((next, update) => updateMessageProfiles(next, update), messages);
 }
 
 export type ProfileUpdateCapture = { updates: ProfileUpdate[]; release: () => void };
@@ -164,7 +164,9 @@ function historyMessageWithProfile(message: HistoryMessage, update: ProfileUpdat
 }
 
 function historyWithProfiles(messages: HistoryMessage[], updates: ProfileUpdate[]) {
-  return messages.map((message) => updates.reduce(historyMessageWithProfile, message));
+  return messages.map((message) =>
+    updates.reduce((next, update) => historyMessageWithProfile(next, update), message),
+  );
 }
 
 type HistoryPage = { messages: HistoryMessage[] };

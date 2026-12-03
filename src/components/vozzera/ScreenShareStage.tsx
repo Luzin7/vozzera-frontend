@@ -82,12 +82,7 @@ function FeaturedVideo({
           {volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
         {volumeOpen && (
-          <div
-            className="absolute bottom-12 right-0 flex w-44 items-center gap-3 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setVolumeOpen(false);
-            }}
-          >
+          <div className="absolute bottom-12 right-0 flex w-44 items-center gap-3 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg">
             <input
               type="range"
               value={volume}
@@ -96,6 +91,9 @@ function FeaturedVideo({
               step={0.05}
               aria-label="Volume da live"
               onChange={(event) => onSetVolume(Number(event.target.value))}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setVolumeOpen(false);
+              }}
               style={{
                 background: `linear-gradient(to right, var(--primary) ${Math.min(100, Math.max(0, volume * 50))}%, var(--muted) 0)`,
               }}
