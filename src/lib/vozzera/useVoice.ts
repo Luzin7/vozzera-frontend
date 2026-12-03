@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { ConnectionQuality } from "livekit-client";
+import { ConnectionQuality, Track } from "livekit-client";
 import { api } from "./api";
 import {
   callParticipantFrom,
@@ -70,6 +70,9 @@ import {
 } from "./idle-detection";
 import type { IdlePermissionGate } from "./idle-detection";
 import { playVoiceActionSound, primeVoiceSounds } from "./voice-sounds";
+import { cameraErrorMessageFor } from "@/lib/vozzera/camera-errors";
+import { videoInputDevices, type CameraDevice } from "@/lib/vozzera/camera";
+import { useCamera } from "@/lib/vozzera/use-camera";
 import { announceShareViewer, SHARE_VIEWER_TOPIC, updateShareViewers } from "./share-viewers";
 
 export type VoiceStatus = "idle" | "connecting" | "connected" | "away";
@@ -228,6 +231,16 @@ type RoomEventHandlerCtx = {
     | "applyInitialShares"
     | "hasWatchIntent"
   >;
+  camera: Pick<
+    ReturnType<typeof useCamera>,
+    | "applySubscriptionCap"
+    | "onTrackSubscribed"
+    | "onTrackUnsubscribed"
+    | "onPublicationChanged"
+    | "onLocalTrackPublished"
+    | "onLocalTrackUnpublished"
+    | "removeParticipant"
+  >;
   syncLocalMicTrack: (room: LiveKitRoom) => void;
   onLocalSpeech: () => void;
   onDisconnected: (reason: import("livekit-client").DisconnectReason | undefined) => void;
@@ -260,6 +273,7 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
     onTrackUnsubscribed,
     onLocalTrackUnpublished,
     liveShare,
+    camera,
     syncLocalMicTrack,
     setConnectionState,
     setQualities,
@@ -271,16 +285,19 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   } = ctx;
 
   room.on(RoomEvent.TrackPublished, (publication, participant) => {
+    if (camera.onPublicationChanged(room, publication, participant)) syncParticipants(room);
     liveShare.onShareTrackPublished(room, publication, participant);
     if (publication.source === Track.Source.ScreenShare) playVoiceActionSound("screen-share-start");
   });
 
   room.on(RoomEvent.TrackUnpublished, (publication, participant) => {
+    if (camera.onPublicationChanged(room, publication, participant)) syncParticipants(room);
     liveShare.onShareTrackUnpublished(room, participant);
     if (publication.source === Track.Source.ScreenShare) playVoiceActionSound("screen-share-stop");
   });
 
   room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+    camera.onTrackSubscribed(room, track);
     const isShare =
       publication.source === Track.Source.ScreenShare ||
       publication.source === Track.Source.ScreenShareAudio;
@@ -326,6 +343,7 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   });
 
   room.on(RoomEvent.TrackUnsubscribed, (track, _publication, participant) => {
+    if (camera.onTrackUnsubscribed(track, participant)) return;
     if (track.source === Track.Source.Microphone)
       speaking.removeRemote(participant.identity, track);
     if (track.source !== Track.Source.ScreenShare) {
@@ -337,6 +355,10 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   });
 
   room.on(RoomEvent.TrackMuted, (publication, participant) => {
+    if (camera.onPublicationChanged(room, publication, participant)) {
+      syncParticipants(room);
+      return;
+    }
     if (publication.source !== Track.Source.Microphone) return;
 
     if (participant.isLocal) {
@@ -348,6 +370,10 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   });
 
   room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+    if (camera.onPublicationChanged(room, publication, participant)) {
+      syncParticipants(room);
+      return;
+    }
     if (publication.source !== Track.Source.Microphone) return;
 
     if (participant.isLocal) {
@@ -397,12 +423,17 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   });
 
   room.on(RoomEvent.LocalTrackPublished, (publication) => {
+    if (camera.onLocalTrackPublished(publication)) {
+      syncParticipants(room);
+      return;
+    }
     if (publication.source !== Track.Source.ScreenShare) return;
 
     playVoiceActionSound("screen-share-start");
   });
 
   room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+    if (camera.onLocalTrackUnpublished(publication)) syncParticipants(room);
     onLocalTrackUnpublished(publication);
     if (publication.source !== Track.Source.ScreenShare) return;
 
@@ -415,11 +446,13 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   room.on(RoomEvent.Reconnected, () => {
     setConnectionState("connected");
     liveShare.applyInitialShares(room);
+    camera.applySubscriptionCap(room);
   });
 
   room.on(RoomEvent.ParticipantConnected, (participant) => {
     syncParticipants(room);
     liveShare.applyInitialShares(room);
+    camera.applySubscriptionCap(room);
 
     const name = participant.name || participant.identity;
     if (participant.identity === room.localParticipant.identity) return;
@@ -439,6 +472,7 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   room.on(RoomEvent.ParticipantDisconnected, (participant) => {
     const name = participant.name || participant.identity;
     removeParticipant(participant.identity);
+    camera.removeParticipant(participant.identity);
     syncParticipants(room);
     liveShare.onParticipantDisconnected(room, participant.identity);
     shareViewers.delete(participant.identity);
@@ -469,6 +503,8 @@ export function useVoice(options?: UseVoiceOptions) {
   const [participants, setParticipants] = useState<CallParticipant[]>([]);
   const [micOn, setMicOn] = useState(true);
   const [micDevices, setMicDevices] = useState<MicDevice[]>([]);
+  const [cameraDevices, setCameraDevices] = useState<CameraDevice[]>([]);
+  const [cameraDeviceCount, setCameraDeviceCount] = useState<number | null>(null);
   const [selectedMic, setSelectedMic] = useState<string | null>(() => {
     if (typeof localStorage === "undefined") return null;
     return readMicDeviceId(localStorage);
@@ -540,6 +576,16 @@ export function useVoice(options?: UseVoiceOptions) {
   idlePermissionGateRef.current ??= createIdlePermissionGate(requestIdleDetectionPermission);
   pushToTalkEnabledRef.current = pushToTalkEnabled;
   pushToTalkBindingRef.current = pushToTalkBinding;
+
+  const camera = useCamera({ roomRef, deviceCount: cameraDeviceCount });
+  const applyCameraSubscriptionCap = camera.applySubscriptionCap;
+  const handleCameraTrackSubscribed = camera.onTrackSubscribed;
+  const handleCameraTrackUnsubscribed = camera.onTrackUnsubscribed;
+  const handleCameraPublicationChanged = camera.onPublicationChanged;
+  const handleLocalCameraTrackPublished = camera.onLocalTrackPublished;
+  const handleLocalCameraTrackUnpublished = camera.onLocalTrackUnpublished;
+  const removeCameraParticipant = camera.removeParticipant;
+  const resetCameraState = camera.resetState;
 
   const {
     volumes,
@@ -651,9 +697,17 @@ export function useVoice(options?: UseVoiceOptions) {
       const remoteParticipants = Array.from(room.remoteParticipants.values());
       lastRemoteCountRef.current = remoteParticipants.length;
       const localIdentity = room.localParticipant.identity;
-      const next = [room.localParticipant, ...remoteParticipants].map((participant) =>
-        callParticipantFrom(participant, localIdentity),
-      );
+      const next = [room.localParticipant, ...remoteParticipants].map((participant) => {
+        const cameraPublication = participant.getTrackPublication(Track.Source.Camera);
+        return callParticipantFrom(
+          {
+            identity: participant.identity,
+            name: participant.name || participant.identity,
+            cameraOn: cameraPublication !== undefined && !cameraPublication.isMuted,
+          },
+          localIdentity,
+        );
+      });
       setParticipants((prev) => reuseCallParticipants(prev, next));
       for (const participant of remoteParticipants) applyParticipantVolumes(participant);
     },
@@ -693,19 +747,35 @@ export function useVoice(options?: UseVoiceOptions) {
     resetScreenShareState();
     resetLiveShareState();
     resetKrispFilterState();
+    resetCameraState();
   }, [
     resetSpeaking,
     resetParticipantVolumeState,
     resetScreenShareState,
     resetLiveShareState,
     resetKrispFilterState,
+    resetCameraState,
   ]);
 
-  const refreshMicDevices = useCallback(async () => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
+  const refreshMediaDevices = useCallback(async () => {
+    if (typeof navigator === "undefined") return;
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      setCameraDevices([]);
+      setCameraDeviceCount(null);
+      return;
+    }
 
-    const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    const devices = await navigator.mediaDevices.enumerateDevices().catch(() => null);
+    if (!devices) {
+      setMicDevices([]);
+      setCameraDevices([]);
+      setCameraDeviceCount(null);
+      return;
+    }
     setMicDevices(audioInputDevices(devices));
+    const nextCameraDevices = videoInputDevices(devices);
+    setCameraDevices(nextCameraDevices);
+    setCameraDeviceCount(nextCameraDevices.length);
   }, []);
 
   const syncLocalMicTrack = useCallback((room: LiveKitRoom) => {
@@ -1029,6 +1099,15 @@ export function useVoice(options?: UseVoiceOptions) {
             applyInitialShares,
             hasWatchIntent,
           },
+          camera: {
+            applySubscriptionCap: applyCameraSubscriptionCap,
+            onTrackSubscribed: handleCameraTrackSubscribed,
+            onTrackUnsubscribed: handleCameraTrackUnsubscribed,
+            onPublicationChanged: handleCameraPublicationChanged,
+            onLocalTrackPublished: handleLocalCameraTrackPublished,
+            onLocalTrackUnpublished: handleLocalCameraTrackUnpublished,
+            removeParticipant: removeCameraParticipant,
+          },
           syncLocalMicTrack,
           onLocalSpeech,
           onDisconnected: handleDisconnected,
@@ -1137,6 +1216,13 @@ export function useVoice(options?: UseVoiceOptions) {
       refreshLiveShares,
       applyInitialShares,
       hasWatchIntent,
+      applyCameraSubscriptionCap,
+      handleCameraTrackSubscribed,
+      handleCameraTrackUnsubscribed,
+      handleCameraPublicationChanged,
+      handleLocalCameraTrackPublished,
+      handleLocalCameraTrackUnpublished,
+      removeCameraParticipant,
       resetRoomState,
     ],
   );
@@ -1301,13 +1387,13 @@ export function useVoice(options?: UseVoiceOptions) {
   useEffect(() => {
     if (status !== "connected" && !micPermissionRef.current) return;
 
-    void refreshMicDevices();
-    navigator.mediaDevices?.addEventListener("devicechange", refreshMicDevices);
+    void refreshMediaDevices();
+    navigator.mediaDevices?.addEventListener("devicechange", refreshMediaDevices);
 
     return () => {
-      navigator.mediaDevices?.removeEventListener("devicechange", refreshMicDevices);
+      navigator.mediaDevices?.removeEventListener("devicechange", refreshMediaDevices);
     };
-  }, [status, refreshMicDevices]);
+  }, [status, refreshMediaDevices]);
 
   useEffect(() => {
     if (!selfMonitor || !localMicTrack) return;
@@ -1349,6 +1435,7 @@ export function useVoice(options?: UseVoiceOptions) {
     [mutedParticipants, pushToTalkIdleParticipants],
   );
   const micEnabled = pushToTalkEnabled ? !hardMuted : micOn;
+  const cameraMessage = camera.error ? cameraErrorMessageFor(camera.error) : null;
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -1383,6 +1470,11 @@ export function useVoice(options?: UseVoiceOptions) {
     activeRoomId,
     participants,
     micEnabled,
+    cameraOn: camera.cameraOn,
+    cameraAvailable: cameraDeviceCount !== 0,
+    cameraDevices,
+    activeCameraDeviceId: camera.activeDeviceId,
+    cameraMessage,
     volumes,
     screenShareVolumes,
     screenShareEnabled,
@@ -1436,5 +1528,9 @@ export function useVoice(options?: UseVoiceOptions) {
     reduceScreenQuality,
     toggleDeafen,
     toggleMic,
+    toggleCamera: camera.toggle,
+    switchCamera: camera.switchCamera,
+    switchCameraFacingMode: camera.switchFacingMode,
+    prioritizeCamera: camera.prioritizeCamera,
   };
 }

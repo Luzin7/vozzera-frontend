@@ -8,6 +8,7 @@ import {
   Menu,
   MessageSquare,
   Volume2,
+  VideoOff,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import { createPortal } from "react-dom";
 import { AppViewport } from "@/components/vozzera/AppViewport";
 import { AuthForm } from "@/components/vozzera/AuthForm";
 import { CallDuration } from "@/components/vozzera/CallDuration";
+import { CameraPrivacyNotice } from "@/components/vozzera/CameraPrivacyNotice";
 import { CommandPalette } from "@/components/vozzera/CommandPalette";
 import { ConnectionStatusBanner } from "@/components/vozzera/ConnectionStatusBanner";
 import { CreateRoomDialog } from "@/components/vozzera/CreateRoomDialog";
@@ -562,6 +564,8 @@ function Index() {
     callSessions,
     micEnabled: voice.micEnabled,
     onToggleMic: handleToggleMic,
+    cameraOn: voice.cameraOn,
+    onToggleCamera: () => void voice.toggleCamera(),
     onLeaveVoice: handleLeaveVoice,
     unread,
     volumes: voice.volumes,
@@ -719,6 +723,16 @@ function Index() {
                 </span>
               )}
               <div className="ml-auto flex shrink-0 items-center gap-1">
+                {voice.cameraOn && !visibleVoiceRoom && (
+                  <button
+                    type="button"
+                    className="flex h-11 w-11 items-center justify-center rounded-md text-primary md:hidden"
+                    onClick={() => void voice.toggleCamera()}
+                    aria-label="Câmera ligada. Desligar câmera"
+                  >
+                    <VideoOff className="h-5 w-5" />
+                  </button>
+                )}
                 {visibleVoiceRoom && voiceActiveRoomId === visibleVoiceRoom.id && (
                   <button
                     type="button"
@@ -823,6 +837,15 @@ function Index() {
                         : null
                     }
                     micEnabled={voice.micEnabled}
+                    cameraOn={voice.cameraOn}
+                    cameraAvailable={voice.cameraAvailable}
+                    cameraMessage={voice.cameraMessage}
+                    cameraDevices={voice.cameraDevices}
+                    activeCameraDeviceId={voice.activeCameraDeviceId}
+                    onToggleCamera={() => void voice.toggleCamera()}
+                    onSelectCameraDevice={(deviceId) => void voice.switchCamera(deviceId)}
+                    onSwitchCameraFacingMode={() => void voice.switchCameraFacingMode()}
+                    onPrioritizeCamera={voice.prioritizeCamera}
                     deafen={voice.deafen}
                     volumes={voice.volumes}
                     screenShareVolumes={voice.screenShareVolumes}
@@ -926,6 +949,10 @@ function Index() {
               aria-describedby={undefined}
             >
               <DialogTitle className="sr-only">Configurações da sala</DialogTitle>
+              <CameraPrivacyNotice
+                cameraOn={voice.cameraOn}
+                onDisable={() => void voice.toggleCamera()}
+              />
               {settingsRoom && (
                 <RoomSettingsView
                   key={settingsRoom.id}
@@ -969,6 +996,8 @@ function Index() {
 
           <Suspense fallback={null}>
             <SettingsDialog
+              cameraOn={voice.cameraOn}
+              onDisableCamera={() => void voice.toggleCamera()}
               open={settingsOpen}
               initialSection={settingsSection}
               onOpenChange={setSettingsOpen}

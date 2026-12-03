@@ -11,6 +11,8 @@ import {
   Plus,
   Settings,
   Settings2,
+  Video,
+  VideoOff,
   Volume2,
   VolumeX,
   HeadphoneOff,
@@ -67,6 +69,8 @@ type Props = {
   callSessions: CallSessions;
   micEnabled: boolean;
   onToggleMic: () => void;
+  cameraOn?: boolean;
+  onToggleCamera?: () => void;
   onLeaveVoice: () => void;
   unread: Record<string, number>;
   volumes: Record<string, number>;
@@ -215,6 +219,8 @@ export const RoomSidebar = memo(function RoomSidebar({
   callSessions,
   micEnabled,
   onToggleMic,
+  cameraOn = false,
+  onToggleCamera,
   onLeaveVoice,
   unread,
   volumes,
@@ -452,7 +458,7 @@ export const RoomSidebar = memo(function RoomSidebar({
 
                 {isConnected && voiceStatus === "connected" && voiceParticipants.length > 0 && (
                   <ul className="mb-1 ml-8 mt-1 space-y-2">
-                    {voiceParticipants.map(({ identity, name, isLocal }) => {
+                    {voiceParticipants.map(({ identity, name, isLocal, cameraOn }) => {
                       const displayName = profiles[identity]?.displayName || name;
                       const isMuted = isParticipantMuted({
                         identity,
@@ -502,6 +508,16 @@ export const RoomSidebar = memo(function RoomSidebar({
                             />
                           )}
                           {isStreaming && <MonitorUp className="h-4 w-4 shrink-0 text-primary" />}
+                          {cameraOn && (
+                            <Video
+                              aria-label={
+                                isLocal
+                                  ? "Sua câmera está ligada"
+                                  : `${name} está com a câmera ligada`
+                              }
+                              className="h-3 w-3 shrink-0 text-primary"
+                            />
+                          )}
                           {isLocallyInaudible && (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -630,6 +646,16 @@ export const RoomSidebar = memo(function RoomSidebar({
               >
                 {micEnabled ? <Mic /> : <MicOff />}
               </VoiceControlButton>
+              {cameraOn && onToggleCamera && (
+                <VoiceControlButton
+                  label="Desligar câmera"
+                  active
+                  disabled={voiceStatus !== "connected"}
+                  onClick={onToggleCamera}
+                >
+                  <VideoOff className="h-4 w-4" />
+                </VoiceControlButton>
+              )}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

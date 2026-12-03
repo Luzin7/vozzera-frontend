@@ -104,6 +104,7 @@ export type CallTile = {
   name: string;
   isLocal: boolean;
   isAway: boolean;
+  cameraOn?: boolean;
   avatarURL?: string | undefined;
   username?: string | undefined;
 };

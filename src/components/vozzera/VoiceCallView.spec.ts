@@ -354,6 +354,31 @@ describe("VoiceCallView controls", () => {
     expect(deafenButton().getAttribute("title")).toBeNull();
   });
 
+  it("hides the desktop device selector with a single camera", () => {
+    renderView(
+      makeProps({
+        cameraOn: true,
+        cameraAvailable: true,
+        cameraDevices: [{ deviceId: "one", label: "Webcam" }],
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Selecionar câmera" })).toBeNull();
+  });
+
+  it("offers the desktop device selector when multiple cameras exist", () => {
+    renderView(
+      makeProps({
+        cameraOn: true,
+        cameraAvailable: true,
+        cameraDevices: [
+          { deviceId: "one", label: "Webcam" },
+          { deviceId: "two", label: "Externa" },
+        ],
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Selecionar câmera" })).toBeTruthy();
+  });
+
   it("keeps the settings out of the control bar", () => {
     renderView(makeProps());
     const bar = leaveButton().parentElement?.parentElement;
@@ -364,6 +389,7 @@ describe("VoiceCallView controls", () => {
     expect(labels).toEqual([
       micButton().textContent,
       deafenButton().textContent,
+      "Ligar câmera",
       "Compartilhar tela",
       "Sair da chamada",
     ]);

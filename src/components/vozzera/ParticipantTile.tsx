@@ -1,11 +1,13 @@
 import { memo } from "react";
-import { HeadphoneOff, MicOff, VolumeX } from "lucide-react";
+import { HeadphoneOff, MicOff, Video, VolumeX } from "lucide-react";
 
 import { ConnectionQualityBadge } from "@/components/vozzera/ConnectionQualityBadge";
 import { ParticipantMenu } from "@/components/vozzera/ParticipantMenu";
 import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
 import { LiveShareTileControls } from "@/components/vozzera/LiveShareControls";
+import { CameraTileVideo } from "@/components/vozzera/CameraTileVideo";
 import { AWAY_TOOLTIP_TEXT } from "@/lib/vozzera/away";
+import { useCameraState } from "@/lib/vozzera/camera-store";
 import { cn } from "@/lib/utils";
 
 type ParticipantTileProps = {
@@ -32,13 +34,62 @@ type ParticipantTileProps = {
   onToggleLocalScreenShareMute: (identity: string) => void;
   onWatchShare: (identity: string) => void;
   onStopWatchingShare: (identity: string) => void;
+  onCameraActivate?: (identity: string, trigger: HTMLButtonElement) => void;
 };
 
 const TILE_CLASS =
   "group/tile relative flex aspect-video w-full min-w-0 flex-col items-center justify-center gap-2 self-stretch rounded-xl border bg-card px-3 py-8 sm:gap-3";
 
 const TILE_MENU_TRIGGER_CLASS =
-  "group/volume absolute inset-0 cursor-pointer rounded-xl transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "group/volume absolute bottom-2 right-2 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+
+function ParticipantStatus({
+  name,
+  isLocal,
+  cameraOn,
+  showName,
+  isMuted,
+  isDeafened,
+  isLocallyInaudible,
+  quality,
+}: Readonly<{
+  name: string;
+  isLocal: boolean;
+  cameraOn: boolean;
+  showName: boolean;
+  isMuted: boolean;
+  isDeafened: boolean;
+  isLocallyInaudible: boolean;
+  quality: string | undefined;
+}>) {
+  return (
+    <>
+      {showName && <span className="truncate">{name}</span>}
+      {cameraOn && (
+        <Video
+          aria-label={isLocal ? "Sua câmera está ligada" : `${name} está com a câmera ligada`}
+          className="h-3.5 w-3.5 shrink-0 text-primary"
+        />
+      )}
+      <ConnectionQualityBadge quality={quality} />
+      {isMuted && (
+        <MicOff aria-label="Mic mutado" className="h-3.5 w-3.5 shrink-0 text-destructive" />
+      )}
+      {isDeafened && (
+        <HeadphoneOff
+          aria-label={isLocal ? "Você está no mudo total" : `${name} está no mudo total`}
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        />
+      )}
+      {isLocallyInaudible && (
+        <VolumeX
+          aria-label="Silenciado para você"
+          className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+        />
+      )}
+    </>
+  );
+}
 
 const MENU_ANCHOR_CLASS =
   "pointer-events-none absolute left-2 top-2 h-0 w-0 group-even/tile:left-auto group-even/tile:right-2 lg:group-data-[wide=true]/stage:left-2 lg:group-data-[wide=true]/stage:right-auto";
@@ -46,11 +97,9 @@ const MENU_ANCHOR_CLASS =
 const SPEAKING_CLASS =
   "border-primary ring-1 ring-inset ring-primary group-data-[reconnecting=true]/stage:border-border group-data-[reconnecting=true]/stage:ring-0";
 
-const AVATAR_CLASS = "h-14 w-14 shrink-0 rounded-2xl text-lg sm:h-16 sm:w-16 sm:text-xl";
 const NAME_CLASS =
   "line-clamp-2 max-w-full break-words text-center text-base font-semibold text-foreground";
-const STATUS_ROW_CLASS = "absolute bottom-3 left-3 flex h-5 items-center gap-2";
-const STATUS_ICON_CLASS = "h-4 w-4 shrink-0";
+const AVATAR_CLASS = "h-14 w-14 shrink-0 rounded-2xl text-lg sm:h-16 sm:w-16 sm:text-xl";
 
 export const ParticipantTile = memo(function ParticipantTile({
   identity,
@@ -76,7 +125,10 @@ export const ParticipantTile = memo(function ParticipantTile({
   onToggleLocalScreenShareMute,
   onWatchShare,
   onStopWatchingShare,
+  onCameraActivate,
 }: Readonly<ParticipantTileProps>) {
+  const camera = useCameraState(identity);
+  const showsCamera = camera.on && camera.track !== null;
   const avatarName = username ?? name;
 
   if (isAway) {
@@ -112,6 +164,29 @@ export const ParticipantTile = memo(function ParticipantTile({
         layoutClassName,
       )}
     >
+      {showsCamera && (
+        <CameraTileVideo
+          identity={identity}
+          name={name}
+          camera={camera}
+          {...(onCameraActivate ? { onActivate: onCameraActivate } : {})}
+        />
+      )}
+      {liveShareName !== undefined && (
+        <LiveShareTileControls
+          identity={identity}
+          name={liveShareName}
+          pending={isWatchPending}
+          onWatch={onWatchShare}
+          onStopWatching={onStopWatchingShare}
+        />
+      )}
+      {!showsCamera && (
+        <ProfileAvatar username={avatarName} avatarURL={avatarURL} className={AVATAR_CLASS} />
+      )}
+
+      {!showsCamera && <span className={NAME_CLASS}>{name}</span>}
+
       {!isLocal && (
         <ParticipantMenu
           name={name}
@@ -128,39 +203,23 @@ export const ParticipantTile = memo(function ParticipantTile({
           onToggleLocalMute={() => onToggleLocalMute(identity)}
           onToggleLocalScreenShareMute={() => onToggleLocalScreenShareMute(identity)}
           triggerClassName={TILE_MENU_TRIGGER_CLASS}
-          iconClassName="absolute bottom-3 right-3 h-5 w-5"
+          iconClassName="h-4 w-4 opacity-100"
           anchorClassName={MENU_ANCHOR_CLASS}
         />
       )}
-      {liveShareName !== undefined && (
-        <LiveShareTileControls
-          identity={identity}
-          name={liveShareName}
-          pending={isWatchPending}
-          onWatch={onWatchShare}
-          onStopWatching={onStopWatchingShare}
+      <div
+        className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-md bg-background/80 px-2 py-1 text-sm text-foreground ${isLocal ? "max-w-[calc(100%-1.5rem)]" : "max-w-[calc(100%-4.5rem)]"}`}
+      >
+        <ParticipantStatus
+          name={name}
+          isLocal={isLocal}
+          cameraOn={camera.on}
+          showName={showsCamera}
+          isMuted={isMuted}
+          isDeafened={isDeafened}
+          isLocallyInaudible={isLocallyInaudible}
+          quality={quality}
         />
-      )}
-      <ProfileAvatar username={avatarName} avatarURL={avatarURL} className={AVATAR_CLASS} />
-
-      <span className={NAME_CLASS}>{name}</span>
-      <div className={STATUS_ROW_CLASS}>
-        <ConnectionQualityBadge quality={quality} />
-        {isMuted && (
-          <MicOff aria-label="Mic mutado" className={cn(STATUS_ICON_CLASS, "text-destructive")} />
-        )}
-        {isDeafened && (
-          <HeadphoneOff
-            aria-label={isLocal ? "Você está no mudo total" : `${name} está no mudo total`}
-            className={cn(STATUS_ICON_CLASS, "text-muted-foreground")}
-          />
-        )}
-        {isLocallyInaudible && (
-          <VolumeX
-            aria-label="Silenciado para você"
-            className={cn(STATUS_ICON_CLASS, "text-muted-foreground")}
-          />
-        )}
       </div>
       {isSpeaking && <span className="sr-only">{`${name} está falando`}</span>}
     </article>

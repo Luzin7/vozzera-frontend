@@ -1,3 +1,4 @@
+import { CameraPrivacyNotice } from "@/components/vozzera/CameraPrivacyNotice";
 import { Label } from "@/components/ui/label";
 import { AppWindow, ContactRound, LogOut, Mic2, Sparkles, User, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
@@ -25,6 +26,8 @@ import { MicSettings } from "./MicSettings";
 export type Section = "microphone" | "app" | "whats-new" | "account" | "profile";
 
 type Props = {
+  cameraOn?: boolean;
+  onDisableCamera?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialSection?: Section;
@@ -107,6 +110,8 @@ const sections: SectionEntry[] = [
 const SECTION_BODY = "flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 sm:px-5 sm:pb-5";
 
 export function SettingsDialog({
+  cameraOn = false,
+  onDisableCamera,
   open,
   onOpenChange,
   initialSection = "profile",
@@ -192,6 +197,7 @@ export function SettingsDialog({
               {current.description}
             </DialogDescription>
           </div>
+          <CameraPrivacyNotice cameraOn={cameraOn} onDisable={() => onDisableCamera?.()} />
           {section === "microphone" && (
             <div className={SECTION_BODY}>
               <MicSettings
