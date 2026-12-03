@@ -12,11 +12,14 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { CallDuration } from "@/components/vozzera/CallDuration";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { CallControlButton } from "@/components/vozzera/CallControlButton";
+import { Papo } from "@/components/vozzera/Papo";
 import { ParticipantStrip } from "@/components/vozzera/ParticipantStrip";
 import { SpeakingParticipantTile } from "@/components/vozzera/SpeakingParticipantTile";
 import { ScreenShareStage, LocalScreenPreview } from "@/components/vozzera/ScreenShareStage";
+import { CallStatusLine, VoiceStageHeading } from "@/components/vozzera/VoiceStageHeading";
+import { VoiceStageJoining, VoiceStageNotice } from "@/components/vozzera/VoiceStageNotice";
 import type { LiveShare, WatchIntents } from "@/lib/vozzera/screen-share-watch";
 import { exitNoticeTextFor, OWN_AWAY_TEXT } from "@/lib/vozzera/away";
 import type { CallTile, ExitNoticeReason } from "@/lib/vozzera/away";
@@ -29,10 +32,21 @@ import {
   screenShareHealthMessageFor,
 } from "@/lib/vozzera/voice";
 import { shouldRenderStrip } from "@/lib/vozzera/participant-strip";
+import { useLeaveTransition } from "@/lib/vozzera/use-leave-transition";
 import { useParticipantStripVisibility } from "@/lib/vozzera/use-participant-strip-visibility";
 import { useCanShareScreen } from "@/lib/vozzera/use-can-share-screen";
+import type { VoiceJoinFailure } from "@/lib/vozzera/voice-errors";
 import { labelWithShortcut } from "@/lib/vozzera/voice-shortcuts";
+import {
+  callHeadcountTextFor,
+  callIsReconnecting,
+  isWideStageGrid,
+  stageGridClassFor,
+  stageModeFor,
+  stageTileClassFor,
+} from "@/lib/vozzera/voice-stage";
 import type { ConnectionState, ScreenShare, VoiceStatus } from "@/lib/vozzera/useVoice";
+import { cn } from "@/lib/utils";
 
 type Props = {
   roomName: string;
@@ -41,6 +55,7 @@ type Props = {
   tiles: CallTile[];
   awayReason: AwayReason | null;
   exitNoticeReason: ExitNoticeReason | null;
+  joinFailure?: VoiceJoinFailure | null | undefined;
   micEnabled: boolean;
   deafen: boolean;
   volumes: Record<string, number>;
@@ -70,22 +85,19 @@ type Props = {
   onToggleMiniWindow: () => void;
   onLeave: () => void;
   onReturn: () => void;
+  onRetryJoin?: (() => void) | undefined;
+  onJoinListenOnly?: (() => void) | undefined;
+  stageHidden?: boolean | undefined;
+  chatOpen?: boolean | undefined;
 };
 
-function tileLayoutFor(isSolo: boolean, centersLastParticipant: boolean): string {
-  const width = isSolo ? "max-w-4xl" : "";
-  const centering = centersLastParticipant
-    ? "sm:col-span-2 sm:mx-auto sm:w-1/2 md:col-span-1 md:w-full"
-    : "";
-  return `${width} ${centering}`;
-}
-
-function gridLayoutFor(participantCount: number): string {
-  if (participantCount > 4) return "max-w-7xl sm:grid-cols-2 xl:grid-cols-3";
-  if (participantCount === 3) return "max-w-7xl sm:grid-cols-2 md:grid-cols-3";
-  if (participantCount > 1) return "max-w-6xl sm:grid-cols-2";
-  return "max-w-4xl";
-}
+const LEAVE_LABEL = "Sair da chamada";
+const CANCEL_JOIN_LABEL = "Cancelar entrada";
+const SHARE_UNSUPPORTED_TEXT = "Compartilhar tela não é suportado neste dispositivo";
+const SOLO_HINT_TEXT = "Quem entrar na chamada aparece aqui.";
+const LISTEN_ONLY_LABEL = "Entrar só ouvindo";
+const CONTROL_BAR_CLASS = "flex shrink-0 items-center justify-center gap-3 border-border px-4 py-3";
+const DESKTOP_ONLY_CLASS = "hidden md:inline-flex";
 
 export function VoiceCallView({
   roomName,
@@ -94,6 +106,7 @@ export function VoiceCallView({
   tiles,
   awayReason,
   exitNoticeReason,
+  joinFailure,
   micEnabled,
   deafen,
   volumes,
@@ -123,18 +136,25 @@ export function VoiceCallView({
   onToggleMiniWindow,
   onLeave,
   onReturn,
+  onRetryJoin,
+  onJoinListenOnly,
+  stageHidden = false,
+  chatOpen = false,
 }: Readonly<Props>) {
   const isConnected = status === "connected";
-  const isAway = status === "away";
-  const showsExitNotice = status === "idle" && exitNoticeReason !== null;
-  const isSolo = tiles.length === 1;
-  const gridLayout = gridLayoutFor(tiles.length);
+  const isReconnecting = connectionState === "reconnecting";
+  const showsStripReconnect = stageHidden && callIsReconnecting({ status, connectionState });
+  const barEdgeClass = stageHidden ? "border-b" : "border-t";
   const canShare = useCanShareScreen();
+  const { leaving, leave } = useLeaveTransition(onLeave);
   const deafenLabel = labelWithShortcut(
     deafen ? "Parar de ensurdecer" : "Ensurdecer",
     "toggle-deafen",
   );
   const micLabel = labelWithShortcut(micEnabled ? "Mutar" : "Desmutar", "toggle-mic");
+  const shareLabel = screenShareEnabled ? "Parar de compartilhar tela" : "Compartilhar tela";
+  const miniWindowLabel = miniWindowOpen ? "Fechar mini janela de voz" : "Abrir mini janela de voz";
+  const leaveLabel = status === "connecting" ? CANCEL_JOIN_LABEL : LEAVE_LABEL;
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
   const hasScreenShares = screenShares.length > 0;
   if (!hasScreenShares && selectedShareId !== null) setSelectedShareId(null);
@@ -152,113 +172,197 @@ export function VoiceCallView({
   const healthMessage = screenShareHealthMessageFor(screenShareHealth);
   const showHealth =
     screenShareEnabled && healthMessage !== null && onReduceLocalQuality !== undefined;
+  const mode = stageModeFor({
+    status,
+    hasScreenShares,
+    hasExitNotice: exitNoticeReason !== null,
+    hasJoinFailure: joinFailure != null,
+  });
+  const showsCallFacts = mode === "tiles" || mode === "shares";
+  const showsSoloHint = isConnected && tiles.length === 1 && tiles[0]?.isLocal === true;
+
+  const heading = (
+    <VoiceStageHeading roomName={roomName} compact={mode === "shares"}>
+      {showsCallFacts && (
+        <CallStatusLine
+          headcount={callHeadcountTextFor(tiles)}
+          reconnecting={isReconnecting}
+          sessionStartedAt={sessionStartedAt}
+        />
+      )}
+    </VoiceStageHeading>
+  );
+
+  const leaveButton = (
+    <CallControlButton
+      label={leaveLabel}
+      tone="danger"
+      className="ml-2"
+      disabled={leaving}
+      onClick={leave}
+    >
+      <PhoneOff />
+    </CallControlButton>
+  );
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-0 flex-1 flex-col bg-background">
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {hasScreenShares ? (
-            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <ScreenShareStage
-                  shares={screenShares}
-                  featuredId={featuredId}
-                  featuredQuality={featuredQuality}
-                  onSelectShare={setSelectedShareId}
-                  liveShares={liveShares}
-                  watchingIdentities={watchingIdentities}
-                  onWatchShare={onWatchShare}
-                  onStopWatchingShare={onStopWatchingShare}
-                />
-              </div>
-              {showsStrip && (
-                <ParticipantStrip
-                  tiles={tiles}
-                  micEnabled={micEnabled}
-                  deafen={deafen}
-                  volumes={volumes}
-                  screenShareVolumes={screenShareVolumes}
-                  mutedParticipants={mutedParticipants}
-                  deafenedParticipants={deafenedParticipants}
-                  qualities={qualities}
-                  streamingIdentities={streamingIdentities}
-                  onSetVolume={onSetVolume}
-                  onSetScreenShareVolume={onSetScreenShareVolume}
-                  onToggleLocalMute={onToggleLocalMute}
-                  onToggleLocalScreenShareMute={onToggleLocalScreenShareMute}
-                />
-              )}
-            </div>
-          ) : (
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              {showsExitNotice ? (
-                <div
-                  role="status"
-                  className="flex h-full flex-col items-center justify-center gap-3 text-center"
-                >
-                  <p className="text-sm text-muted-foreground">
-                    {exitNoticeTextFor(exitNoticeReason)}
-                  </p>
-                  <Button onClick={onReturn}>Entrar de novo</Button>
-                </div>
-              ) : status === "connecting" ? (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  Conectando ao canal {roomName}...
-                </div>
-              ) : (
-                <div
-                  className={`mx-auto grid min-h-full w-full content-center grid-cols-1 gap-3 ${gridLayout}`}
-                >
-                  {tiles.map(({ identity, name, isLocal, isAway: isTileAway }, index) => (
-                    <SpeakingParticipantTile
-                      key={identity}
-                      identity={identity}
-                      name={name}
-                      isLocal={isLocal}
-                      isAway={isTileAway}
-                      layoutClassName={tileLayoutFor(isSolo, tiles.length === 3 && index === 2)}
-                      isMuted={isParticipantMuted({
-                        identity,
-                        isLocal,
-                        micEnabled,
-                        mutedParticipants,
-                      })}
-                      isDeafened={(isLocal && deafen) || deafenedParticipants[identity] === true}
-                      isLocallyInaudible={isParticipantLocallyInaudible(isLocal, volumes[identity])}
-                      quality={qualities[identity]}
-                      liveShareName={liveShareNames.get(identity)}
-                      isWatchPending={watchingIdentities.has(identity)}
-                      volume={volumes[identity] ?? 1}
-                      screenShareVolume={screenShareVolumes[identity] ?? 1}
-                      isStreaming={screenShares.some((share) => share.identity === identity)}
+      <div
+        className={cn(
+          "flex flex-col bg-background transition-opacity duration-150 animate-in fade-in motion-reduce:animate-none motion-reduce:transition-none",
+          stageHidden ? "shrink-0" : "min-h-0 flex-1",
+          leaving && "opacity-0",
+        )}
+      >
+        {!stageHidden && (
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {mode === "shares" && (
+              <>
+                {heading}
+                <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                  <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                    <ScreenShareStage
+                      shares={screenShares}
+                      featuredId={featuredId}
+                      featuredQuality={featuredQuality}
+                      onSelectShare={setSelectedShareId}
+                      liveShares={liveShares}
+                      watchingIdentities={watchingIdentities}
+                      onWatchShare={onWatchShare}
+                      onStopWatchingShare={onStopWatchingShare}
+                      screenShareVolumes={screenShareVolumes}
+                      onSetScreenShareVolume={onSetScreenShareVolume}
+                    />
+                  </div>
+                  {showsStrip && (
+                    <ParticipantStrip
+                      tiles={tiles}
+                      micEnabled={micEnabled}
+                      deafen={deafen}
+                      volumes={volumes}
+                      screenShareVolumes={screenShareVolumes}
+                      mutedParticipants={mutedParticipants}
+                      deafenedParticipants={deafenedParticipants}
+                      qualities={qualities}
+                      streamingIdentities={streamingIdentities}
                       onSetVolume={onSetVolume}
                       onSetScreenShareVolume={onSetScreenShareVolume}
                       onToggleLocalMute={onToggleLocalMute}
                       onToggleLocalScreenShareMute={onToggleLocalScreenShareMute}
-                      onWatchShare={onWatchShare}
-                      onStopWatchingShare={onStopWatchingShare}
                     />
-                  ))}
+                  )}
                 </div>
-              )}
-            </div>
-          )}
+              </>
+            )}
 
-          {localPreview && <LocalScreenPreview share={localPreview} />}
+            {mode !== "shares" && (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="flex min-h-full flex-col items-center justify-center gap-4 p-3 sm:p-6">
+                  {heading}
+                  {mode === "joining" && <VoiceStageJoining />}
+                  {mode === "join-failed" && joinFailure != null && (
+                    <VoiceStageNotice
+                      role="alert"
+                      title={joinFailure.title}
+                      detail={joinFailure.detail}
+                      actionLabel="Tentar de novo"
+                      onAction={onRetryJoin}
+                      secondaryLabel={LISTEN_ONLY_LABEL}
+                      onSecondaryAction={onJoinListenOnly}
+                      mascot="sad"
+                      onClose={onLeave}
+                    />
+                  )}
+                  {mode === "exit-notice" && exitNoticeReason !== null && (
+                    <VoiceStageNotice
+                      role="status"
+                      title={exitNoticeTextFor(exitNoticeReason)}
+                      actionLabel="Entrar de novo"
+                      onAction={onReturn}
+                      onClose={onLeave}
+                    />
+                  )}
+                  {mode === "tiles" && (
+                    <div
+                      data-wide={isWideStageGrid(tiles.length)}
+                      data-reconnecting={isReconnecting}
+                      className={cn(
+                        "group/stage grid w-full gap-3 transition-opacity duration-150 motion-reduce:transition-none",
+                        stageGridClassFor(tiles.length),
+                        isReconnecting && "opacity-50",
+                      )}
+                    >
+                      {tiles.map(
+                        (
+                          { identity, name, username, isLocal, isAway: isTileAway, avatarURL },
+                          index,
+                        ) => (
+                          <SpeakingParticipantTile
+                            key={identity}
+                            identity={identity}
+                            name={name}
+                            username={username}
+                            avatarURL={avatarURL}
+                            isLocal={isLocal}
+                            isAway={isTileAway}
+                            layoutClassName={stageTileClassFor(tiles.length, index)}
+                            isMuted={isParticipantMuted({
+                              identity,
+                              isLocal,
+                              micEnabled,
+                              mutedParticipants,
+                            })}
+                            isDeafened={
+                              (isLocal && deafen) || deafenedParticipants[identity] === true
+                            }
+                            isLocallyInaudible={isParticipantLocallyInaudible(
+                              isLocal,
+                              volumes[identity],
+                            )}
+                            quality={qualities[identity]}
+                            liveShareName={liveShareNames.get(identity)}
+                            isWatchPending={watchingIdentities.has(identity)}
+                            volume={volumes[identity] ?? 1}
+                            screenShareVolume={screenShareVolumes[identity] ?? 1}
+                            isStreaming={screenShares.some((share) => share.identity === identity)}
+                            onSetVolume={onSetVolume}
+                            onSetScreenShareVolume={onSetScreenShareVolume}
+                            onToggleLocalMute={onToggleLocalMute}
+                            onToggleLocalScreenShareMute={onToggleLocalScreenShareMute}
+                            onWatchShare={onWatchShare}
+                            onStopWatchingShare={onStopWatchingShare}
+                          />
+                        ),
+                      )}
+                    </div>
+                  )}
+                  {mode === "tiles" && showsSoloHint && (
+                    <p className="flex items-center justify-center gap-2 text-[15px] text-muted-foreground">
+                      {!chatOpen && <Papo expression="listening" size={32} />}
+                      {SOLO_HINT_TEXT}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
-          {connectionState === "reconnecting" && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="absolute inset-0 z-20 flex items-center justify-center bg-background/70 text-sm text-muted-foreground"
-            >
-              Reconectando…
-            </div>
-          )}
-        </div>
+            {localPreview && <LocalScreenPreview share={localPreview} />}
+          </div>
+        )}
+
+        {showsStripReconnect && (
+          <p className="flex shrink-0 items-center justify-center gap-1.5 px-4 pt-3 text-xs text-muted-foreground">
+            <CallStatusLine headcount={null} reconnecting sessionStartedAt={null} />
+          </p>
+        )}
 
         {showHealth && (
-          <div className="flex shrink-0 items-center justify-center gap-2 border-t border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+          <div
+            className={cn(
+              "flex shrink-0 items-center justify-center gap-2 border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground",
+              barEdgeClass,
+            )}
+          >
             <span>{healthMessage}</span>
             <Button size="sm" variant="secondary" onClick={() => onReduceLocalQuality?.()}>
               Mudar para Economia
@@ -266,125 +370,75 @@ export function VoiceCallView({
           </div>
         )}
 
-        {isAway ? (
-          <div className="relative flex shrink-0 items-center justify-center gap-3 border-t border-border px-4 py-3">
+        {status === "away" && (
+          <div className={cn(CONTROL_BAR_CLASS, barEdgeClass, "gap-3")}>
             <div role="status" className="min-w-0 text-center">
               <p className="text-sm font-medium text-foreground">{OWN_AWAY_TEXT}</p>
               {awayReason === "connection" && (
                 <p className="text-xs text-muted-foreground">{exitNoticeTextFor("connection")}</p>
               )}
             </div>
-            <Button onClick={onReturn}>Voltar</Button>
-            <Button size="icon" variant="destructive" className="h-11 w-11" onClick={onLeave}>
-              <PhoneOff className="h-4 w-4" />
-              <span className="sr-only">Sair do canal de voz</span>
+            <Button className="h-11 md:h-9" onClick={onReturn}>
+              Voltar
             </Button>
+            {leaveButton}
           </div>
-        ) : (
-          <div className="relative flex shrink-0 items-center justify-center gap-2 border-t border-border px-4 py-3">
-            <CallDuration
-              startedAt={sessionStartedAt}
-              className="absolute left-4 font-mono text-xs tabular-nums text-muted-foreground"
-            />
-            <Button
-              size="icon"
-              variant={micEnabled ? "secondary" : "destructive"}
-              className="h-11 w-11"
+        )}
+
+        {status !== "away" && status !== "idle" && (
+          <div className={cn(CONTROL_BAR_CLASS, barEdgeClass)}>
+            <CallControlButton
+              label={micLabel}
+              tone={micEnabled ? "neutral" : "alert"}
+              disabled={!isConnected}
               onClick={onToggleMic}
-              disabled={!isConnected}
-              title={micLabel}
             >
-              {micEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-              <span className="sr-only">{micLabel}</span>
-            </Button>
+              {micEnabled ? <Mic /> : <MicOff />}
+            </CallControlButton>
 
-            <Button
-              size="icon"
-              variant={deafen ? "destructive" : "secondary"}
-              className="h-11 w-11"
+            <CallControlButton
+              label={deafenLabel}
+              tone={deafen ? "alert" : "neutral"}
+              disabled={!isConnected}
               onClick={onToggleDeafen}
-              disabled={!isConnected}
-              title={deafenLabel}
             >
-              {deafen ? <HeadphoneOff className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
-              <span className="sr-only">{deafenLabel}</span>
-            </Button>
+              {deafen ? <HeadphoneOff /> : <Headphones />}
+            </CallControlButton>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="hidden md:inline-flex">
-                  <Button
-                    size="icon"
-                    variant={screenShareEnabled ? "default" : "secondary"}
-                    className="h-11 w-11"
-                    onClick={onToggleScreenShare}
-                    disabled={!isConnected || !canShare}
-                  >
-                    {screenShareEnabled ? (
-                      <MonitorX className="h-4 w-4" />
-                    ) : (
-                      <MonitorUp className="h-4 w-4" />
-                    )}
-                    <span className="sr-only">
-                      {screenShareEnabled ? "Parar de compartilhar tela" : "Compartilhar tela"}
-                    </span>
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {canShare
-                  ? screenShareEnabled
-                    ? "Parar de compartilhar tela"
-                    : "Compartilhar tela"
-                  : "Compartilhar tela não é suportado neste dispositivo"}
-              </TooltipContent>
-            </Tooltip>
+            <CallControlButton
+              label={shareLabel}
+              tooltip={canShare ? shareLabel : SHARE_UNSUPPORTED_TEXT}
+              tone={screenShareEnabled ? "active" : "neutral"}
+              className={DESKTOP_ONLY_CLASS}
+              disabled={!isConnected || !canShare}
+              onClick={onToggleScreenShare}
+            >
+              {screenShareEnabled ? <MonitorX /> : <MonitorUp />}
+            </CallControlButton>
 
             {miniWindowSupported && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="hidden md:inline-flex">
-                    <Button
-                      size="icon"
-                      variant={miniWindowOpen ? "default" : "secondary"}
-                      className="h-11 w-11"
-                      onClick={onToggleMiniWindow}
-                      disabled={!isConnected}
-                    >
-                      <PictureInPicture2 className="h-4 w-4" />
-                      <span className="sr-only">
-                        {miniWindowOpen ? "Fechar mini janela de voz" : "Abrir mini janela de voz"}
-                      </span>
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {miniWindowOpen ? "Fechar mini janela de voz" : "Abrir mini janela de voz"}
-                </TooltipContent>
-              </Tooltip>
+              <CallControlButton
+                label={miniWindowLabel}
+                tone={miniWindowOpen ? "active" : "neutral"}
+                className={DESKTOP_ONLY_CLASS}
+                disabled={!isConnected}
+                onClick={onToggleMiniWindow}
+              >
+                <PictureInPicture2 />
+              </CallControlButton>
             )}
 
             {hasScreenShares && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    size="icon"
-                    variant={stripVisible ? "default" : "secondary"}
-                    className="h-11 w-11"
-                    onClick={toggleStrip}
-                  >
-                    <Users className="h-4 w-4" />
-                    <span className="sr-only">{stripLabel}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{stripLabel}</TooltipContent>
-              </Tooltip>
+              <CallControlButton
+                label={stripLabel}
+                tone={stripVisible ? "active" : "neutral"}
+                onClick={toggleStrip}
+              >
+                <Users />
+              </CallControlButton>
             )}
 
-            <Button size="icon" variant="destructive" className="h-11 w-11" onClick={onLeave}>
-              <PhoneOff className="h-4 w-4" />
-              <span className="sr-only">Sair do canal de voz</span>
-            </Button>
+            {leaveButton}
           </div>
         )}
       </div>

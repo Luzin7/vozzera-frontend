@@ -99,7 +99,14 @@ export function ownAwayEnded(
   return !(entries ?? []).some((entry) => entry.userId === ownUserId);
 }
 
-export type CallTile = { identity: string; name: string; isLocal: boolean; isAway: boolean };
+export type CallTile = {
+  identity: string;
+  name: string;
+  isLocal: boolean;
+  isAway: boolean;
+  avatarURL?: string | undefined;
+  username?: string | undefined;
+};
 
 export function callTilesFor(
   liveKit: CallParticipant[],
@@ -220,7 +227,7 @@ export function shouldRecordActivity(lastRecordedAt: number | null, now: number)
 
 export type ExitNoticeReason = "inactivity" | "room_empty" | "connection";
 
-const INACTIVITY_EXIT_TEXT = "Você saiu da call por inatividade";
+const INACTIVITY_EXIT_TEXT = "Você saiu da chamada por inatividade";
 const CONNECTION_LOST_TEXT = "A conexão de voz caiu.";
 
 export function exitNoticeTextFor(reason: ExitNoticeReason): string {
@@ -231,7 +238,7 @@ export function inactivityWarningTextFor(alone: boolean, tier: InactivityWarning
   const seconds =
     (tier === "warn-urgent" ? INACTIVITY_URGENT_WARNING_MS : INACTIVITY_WARNING_MS) / 1000;
   return alone
-    ? `Você vai sair da call em ${seconds} segundos por inatividade.`
+    ? `Você vai sair da chamada em ${seconds} segundos por inatividade.`
     : `Você vai ficar ausente em ${seconds} segundos por inatividade.`;
 }
 

@@ -11,11 +11,12 @@ import {
 import { type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Toaster } from "@/components/ui/sonner";
 import { AppProviders } from "@/components/vozzera/AppProviders";
+import { AppToaster } from "@/components/vozzera/AppToaster";
 import { TitleBar } from "@/components/vozzera/TitleBar";
 import { API_BASE } from "@/lib/vozzera/api";
 import { wsUrlFrom } from "@/lib/vozzera/api-url";
+import { imgSrcSources } from "@/lib/vozzera/csp";
 import { APP_THEME_COLOR } from "@/lib/vozzera/pwa";
 import { usePwaRuntime } from "@/lib/vozzera/use-pwa-runtime";
 import appCss from "../styles.css?url";
@@ -130,7 +131,7 @@ const cspContent = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
+  `img-src ${imgSrcSources(API_BASE, isDev)}`,
   "media-src 'self' blob: https:",
   `connect-src ${connectSrc}`,
   "worker-src 'self' blob:",
@@ -162,7 +163,7 @@ function RootComponent() {
       <AppProviders>
         <TitleBar />
         <Outlet />
-        <Toaster theme="dark" position="bottom-right" />
+        <AppToaster />
       </AppProviders>
     </QueryClientProvider>
   );

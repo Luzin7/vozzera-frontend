@@ -103,6 +103,8 @@ const messageCreatedData = z.object({
   room_id: uuid,
   user_id: uuid,
   username: z.string(),
+  display_name: z.string().optional(),
+  avatar_url: z.string().optional(),
   content: z.string(),
   created_at: timestamp,
   reply_to: replyPreview.nullable().default(null),
@@ -134,7 +136,12 @@ const messageDeletedData = z.object({
 });
 
 const typingData = z.object({ user_id: uuid, username: z.string() });
-const participant = z.object({ sid: z.string(), user_id: z.string(), username: z.string() });
+const participant = z.object({
+  sid: z.string(),
+  user_id: z.string(),
+  username: z.string(),
+  streaming: z.boolean().optional(),
+});
 
 function roomIdFromTopic(topic: string): string {
   return topic.slice("room:".length);
@@ -262,6 +269,27 @@ const systemErrorFrame = envelope(
 const presenceTopic = z.literal("__presence__");
 const presenceUserData = z.object({ user_id: z.string(), username: z.string() });
 
+const profileUpdatedFrame = envelope(
+  "user.profile.updated",
+  presenceTopic,
+  z.object({
+    user_id: uuid,
+    username: z.string(),
+    display_name: z.string(),
+    avatar_url: z.string(),
+    status_text: z.string(),
+    bio: z.string().optional(),
+  }),
+).transform((frame): OutboundEvent => ({
+  type: "user.profile.updated",
+  userId: frame.data.user_id,
+  username: frame.data.username,
+  displayName: frame.data.display_name,
+  avatarURL: frame.data.avatar_url,
+  statusText: frame.data.status_text,
+  ...(frame.data.bio !== undefined && { bio: frame.data.bio }),
+}));
+
 const userOnlineFrame = envelope("user.online", presenceTopic, presenceUserData).transform(
   (frame): OutboundEvent => ({
     type: "user.online",
@@ -311,6 +339,7 @@ export const outboundFrameSchema = z.union([
   messageDeletedFrame,
   typingFrame,
   presenceFrame,
+  profileUpdatedFrame,
   userOnlineFrame,
   userOfflineFrame,
   presenceSnapshotFrame,

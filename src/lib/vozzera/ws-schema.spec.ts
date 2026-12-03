@@ -148,3 +148,48 @@ describe("message.created frame without reply_to", () => {
     ).toBeNull();
   });
 });
+
+describe("user.profile.updated frame", () => {
+  const userId = "00000000-0000-4000-8000-000000000003";
+  const frame = (data: Record<string, unknown>) => ({
+    v: 1,
+    type: "user.profile.updated",
+    topic: "__presence__",
+    ts: "2026-11-05T12:00:00.000Z",
+    data: {
+      user_id: userId,
+      username: "carol",
+      display_name: "Carol Dias",
+      avatar_url: "/api/avatars/carol?v=2",
+      status_text: "desenhando",
+      ...data,
+    },
+  });
+
+  it("carries the bio when the server sends it", () => {
+    expect(outboundFrameSchema.parse(frame({ bio: "Ilustradora." }))).toEqual({
+      type: "user.profile.updated",
+      userId,
+      username: "carol",
+      displayName: "Carol Dias",
+      avatarURL: "/api/avatars/carol?v=2",
+      statusText: "desenhando",
+      bio: "Ilustradora.",
+    });
+  });
+
+  it("carries an emptied bio", () => {
+    expect(outboundFrameSchema.parse(frame({ bio: "" }))).toMatchObject({ bio: "" });
+  });
+
+  it("leaves the bio out when an older server does not send it", () => {
+    expect(outboundFrameSchema.parse(frame({}))).toEqual({
+      type: "user.profile.updated",
+      userId,
+      username: "carol",
+      displayName: "Carol Dias",
+      avatarURL: "/api/avatars/carol?v=2",
+      statusText: "desenhando",
+    });
+  });
+});

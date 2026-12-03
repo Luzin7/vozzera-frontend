@@ -7,6 +7,7 @@ import { MessageList } from "@/components/vozzera/MessageList";
 import type { OlderHistory } from "@/lib/vozzera/chat-history";
 import type { DraftStore } from "@/lib/vozzera/message-display";
 import type { ChatMessage } from "@/lib/vozzera/types";
+import { useReplyTarget } from "@/lib/vozzera/use-reply-target";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -20,7 +21,7 @@ type Props = {
   canModerateMessages: boolean;
   disabled: boolean;
   onDelete: (message: ChatMessage) => void;
-  onSend: (content: string, attachmentIds?: string[]) => void;
+  onSend: (content: string, attachmentIds?: string[], replyToId?: string) => void;
   onTypingChange: (typing: boolean) => void;
   onClose: () => void;
   historyFailed: boolean;
@@ -52,6 +53,13 @@ export const VoiceChatDock = memo(function VoiceChatDock({
   editLastRequest,
   onEditLast,
 }: Readonly<Props>) {
+  const { replyingTo, startReply, cancelReply } = useReplyTarget(roomId, messages);
+
+  const send = (content: string, attachmentIds?: string[]) => {
+    onSend(content, attachmentIds, replyingTo?.id);
+    cancelReply();
+  };
+
   return (
     <aside
       className={cn(
@@ -60,18 +68,18 @@ export const VoiceChatDock = memo(function VoiceChatDock({
       )}
     >
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3">
-        <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <h2 className="min-w-0 truncate text-sm font-semibold text-foreground">
-          Chat · #{roomName}
+        <MessageSquare className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <h2 className="min-w-0 truncate text-base font-semibold text-foreground">
+          Chat da chamada
         </h2>
         <Button
           size="icon"
           variant="ghost"
-          className="ml-auto h-11 w-11 shrink-0"
+          className="ml-auto h-11 w-11 shrink-0 [&_svg]:size-5"
           onClick={onClose}
         >
-          <X className="h-4 w-4" />
-          <span className="sr-only">Fechar chat da call</span>
+          <X />
+          <span className="sr-only">Fechar chat da chamada</span>
         </Button>
       </header>
 
@@ -83,6 +91,7 @@ export const VoiceChatDock = memo(function VoiceChatDock({
         typingText={typingText}
         canModerateMessages={canModerateMessages}
         onDelete={onDelete}
+        onReply={startReply}
         onRoomClick={undefined}
         historyFailed={historyFailed}
         onRetryHistory={onRetryHistory}
@@ -97,7 +106,9 @@ export const VoiceChatDock = memo(function VoiceChatDock({
         roomName={roomName}
         disabled={disabled}
         messages={messages}
-        onSend={onSend}
+        replyingTo={replyingTo}
+        onSend={send}
+        onCancelReply={cancelReply}
         onTypingChange={onTypingChange}
         onEditLast={onEditLast}
       />

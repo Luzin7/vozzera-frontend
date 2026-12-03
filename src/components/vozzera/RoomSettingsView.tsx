@@ -85,7 +85,7 @@ export function RoomSettingsView({ room, onClose, onSave, onDelete }: Readonly<P
           <h3 className="text-sm font-semibold text-foreground">Geral</h3>
 
           <div className="space-y-2">
-            <Label htmlFor="room-settings-name">Nome do canal</Label>
+            <Label htmlFor="room-settings-name">Nome da sala</Label>
             <Input
               id="room-settings-name"
               value={name}

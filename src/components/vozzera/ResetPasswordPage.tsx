@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Papo } from "@/components/vozzera/Papo";
 import { resetPassword } from "@/lib/vozzera/api";
 import { authErrorMessageFor } from "@/lib/vozzera/auth-errors";
 import { MIN_PASSWORD_LENGTH } from "@/lib/vozzera/types";
@@ -124,9 +125,7 @@ function ResetShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/15 font-mono text-lg font-bold text-primary">
-            VZ
-          </div>
+          <Papo size={48} className="mx-auto mb-4" />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Vozzera</h1>
         </div>
         <div className="rounded-xl border border-border bg-card p-6">{children}</div>

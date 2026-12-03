@@ -1,10 +1,19 @@
 import { Label } from "@/components/ui/label";
-import { AppWindow, LogOut, Mic2, Sparkles, User } from "lucide-react";
+import { AppWindow, ContactRound, LogOut, Mic2, Sparkles, User, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import type { ProfileChanges } from "@/lib/vozzera/live-profiles";
+import { useProfile } from "@/lib/vozzera/use-profile";
+import { ProfileSettings } from "@/components/vozzera/ProfileSettings";
 import { appSettingsAvailable } from "@/lib/vozzera/pwa";
 import type { InstallOption } from "@/lib/vozzera/pwa";
 import type { MicDevice } from "@/lib/vozzera/voice";
@@ -13,11 +22,12 @@ import { ChangelogSettings } from "./ChangelogSettings";
 import { EmailChangeForm } from "./EmailChangeForm";
 import { MicSettings } from "./MicSettings";
 
-type Section = "microphone" | "app" | "whats-new" | "account";
+export type Section = "microphone" | "app" | "whats-new" | "account" | "profile";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialSection?: Section;
   username: string | null;
   email: string | null;
   micDevices: MicDevice[];
@@ -41,18 +51,65 @@ type Props = {
   onToggleAppBadge: (enabled: boolean) => void;
   onUpdateEmail: (email: string) => Promise<string>;
   onLogout: () => void;
+  onProfileSaved?: ((changes: ProfileChanges) => void) | undefined;
 };
 
-const sections: { id: Section; label: string; icon: typeof Mic2 }[] = [
-  { id: "microphone", label: "Microfone e voz", icon: Mic2 },
-  { id: "app", label: "App", icon: AppWindow },
-  { id: "whats-new", label: "Novidades", icon: Sparkles },
-  { id: "account", label: "Conta", icon: User },
+type SectionEntry = {
+  id: Section;
+  label: string;
+  icon: typeof Mic2;
+  title: string;
+  description: string;
+  descriptionVisible?: boolean;
+};
+
+const profileSection: SectionEntry = {
+  id: "profile",
+  label: "Perfil",
+  icon: ContactRound,
+  title: "Seu perfil",
+  description: "Como você aparece no Vozzera.",
+  descriptionVisible: true,
+};
+
+const sections: SectionEntry[] = [
+  profileSection,
+  {
+    id: "account",
+    label: "Conta",
+    icon: User,
+    title: "Conta",
+    description: "Sessão e saída da conta",
+  },
+  {
+    id: "microphone",
+    label: "Microfone e voz",
+    icon: Mic2,
+    title: "Microfone e voz",
+    description: "Ajustes de microfone e áudio da chamada",
+  },
+  {
+    id: "app",
+    label: "App",
+    icon: AppWindow,
+    title: "App",
+    description: "Instalação do Vozzera como app e preferências da janela",
+  },
+  {
+    id: "whats-new",
+    label: "Novidades",
+    icon: Sparkles,
+    title: "Novidades",
+    description: "Principais atualizações que chegaram ao Vozzera",
+  },
 ];
+
+const SECTION_BODY = "flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 sm:px-5 sm:pb-5";
 
 export function SettingsDialog({
   open,
   onOpenChange,
+  initialSection = "profile",
   username,
   email,
   micDevices,
@@ -76,8 +133,14 @@ export function SettingsDialog({
   onToggleAppBadge,
   onUpdateEmail,
   onLogout,
+  onProfileSaved,
 }: Readonly<Props>) {
-  const [section, setSection] = useState<Section>("microphone");
+  const [selectedSection, setSelectedSection] = useState<Section>(initialSection);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSelectedSection(initialSection);
+  }
   const capturingPushToTalkKeyRef = useRef(false);
   const setCapturingPushToTalkKey = useCallback((capturing: boolean) => {
     capturingPushToTalkKeyRef.current = capturing;
@@ -85,6 +148,9 @@ export function SettingsDialog({
   const visibleSections = sections.filter(
     ({ id }) => id !== "app" || appSettingsAvailable(installOption),
   );
+  const current = visibleSections.find(({ id }) => id === selectedSection) ?? profileSection;
+  const section = current.id;
+  const profile = useProfile(open && section === "profile", onProfileSaved);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,32 +158,42 @@ export function SettingsDialog({
         onEscapeKeyDown={(event) => {
           if (capturingPushToTalkKeyRef.current) event.preventDefault();
         }}
-        className="flex h-[min(520px,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-lg p-0 sm:flex-row [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center"
+        className="flex h-[min(660px,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg p-0 sm:flex-row [&>button]:hidden"
       >
-        <nav className="flex w-full shrink-0 gap-0.5 overflow-x-auto border-b border-border bg-muted/30 p-2 pr-14 sm:w-44 sm:flex-col sm:overflow-x-visible sm:border-b-0 sm:border-r sm:pr-2">
-          {visibleSections.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setSection(id)}
-              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
-                section === id
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </button>
-          ))}
-        </nav>
+        <div className="shrink-0 border-b border-border bg-muted/30 pr-12 sm:w-44 sm:border-b-0 sm:border-r sm:pr-0">
+          <nav className="flex gap-0.5 overflow-x-auto p-2 sm:flex-col sm:overflow-x-visible">
+            {visibleSections.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={section === id ? "page" : undefined}
+                onClick={() => setSelectedSection(id)}
+                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-1.5 py-1.5 text-sm transition-colors sm:px-2 ${
+                  section === id
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 sm:p-5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="shrink-0 px-4 pb-4 pt-4 sm:px-5 sm:pr-14">
+            <DialogTitle className="text-base">{current.title}</DialogTitle>
+            <DialogDescription
+              className={
+                current.descriptionVisible ? "mt-1 text-sm text-muted-foreground" : "sr-only"
+              }
+            >
+              {current.description}
+            </DialogDescription>
+          </div>
           {section === "microphone" && (
-            <>
-              <DialogTitle className="mb-4 text-base">Microfone e voz</DialogTitle>
-              <DialogDescription className="sr-only">
-                Ajustes de microfone e áudio da sala de voz
-              </DialogDescription>
+            <div className={SECTION_BODY}>
               <MicSettings
                 micDevices={micDevices}
                 selectedDeviceId={selectedDeviceId}
@@ -142,14 +218,10 @@ export function SettingsDialog({
                 </div>
                 <Switch id="sound-toggle" checked={soundEnabled} onCheckedChange={onToggleSound} />
               </div>
-            </>
+            </div>
           )}
           {section === "app" && (
-            <>
-              <DialogTitle className="mb-4 text-base">App</DialogTitle>
-              <DialogDescription className="sr-only">
-                Instalação do Vozzera como app e preferências da janela
-              </DialogDescription>
+            <div className={SECTION_BODY}>
               <AppSettings
                 installOption={installOption}
                 appBadgeEnabled={appBadgeEnabled}
@@ -157,21 +229,16 @@ export function SettingsDialog({
                 onInstall={onInstall}
                 onToggleAppBadge={onToggleAppBadge}
               />
-            </>
+            </div>
           )}
           {section === "whats-new" && (
-            <>
-              <DialogTitle className="mb-4 text-base">Novidades</DialogTitle>
-              <DialogDescription className="sr-only">
-                Principais atualizações que chegaram ao Vozzera
-              </DialogDescription>
+            <div className={SECTION_BODY}>
               <ChangelogSettings />
-            </>
+            </div>
           )}
+          {section === "profile" && <ProfileSettings model={profile} />}
           {section === "account" && (
-            <div className="flex min-h-full flex-1 flex-col">
-              <DialogTitle className="mb-4 text-base">Conta</DialogTitle>
-              <DialogDescription className="sr-only">Sessão e saída da conta</DialogDescription>
+            <div className={SECTION_BODY}>
               <div className="mb-6">
                 <p className="text-sm text-muted-foreground">Entrando como</p>
                 <p className="text-sm font-medium text-foreground">{username ?? "você"}</p>
@@ -184,6 +251,19 @@ export function SettingsDialog({
               </Button>
             </div>
           )}
+        </div>
+        <div className="absolute right-1 top-2">
+          <DialogClose asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Fechar"
+              className="h-11 w-11 text-muted-foreground hover:text-foreground"
+            >
+              <X />
+            </Button>
+          </DialogClose>
         </div>
       </DialogContent>
     </Dialog>
