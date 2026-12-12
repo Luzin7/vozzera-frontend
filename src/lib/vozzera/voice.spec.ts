@@ -149,11 +149,19 @@ describe("readParticipantVolumes / writeParticipantVolumes", () => {
 });
 
 describe("audioCaptureOptions", () => {
-  it("always enables echo cancellation, noise suppression and auto gain", () => {
-    expect(audioCaptureOptions(null)).toMatchObject({
+  it("enables echo cancellation and noise suppression without auto gain", () => {
+    expect(audioCaptureOptions(null)).toEqual({
       echoCancellation: true,
       noiseSuppression: true,
-      autoGainControl: true,
+      autoGainControl: false,
+      voiceIsolation: false,
+    });
+    expect(audioCaptureOptions("mic-1")).toEqual({
+      deviceId: "mic-1",
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: false,
+      voiceIsolation: false,
     });
   });
 
@@ -268,7 +276,7 @@ describe("roomAudioCaptureDefaults", () => {
     expect(roomAudioCaptureDefaults()).toEqual({
       echoCancellation: true,
       noiseSuppression: true,
-      autoGainControl: true,
+      autoGainControl: false,
       voiceIsolation: false,
     });
   });
