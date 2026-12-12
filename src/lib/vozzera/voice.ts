@@ -225,7 +225,7 @@ export function roomAudioCaptureDefaults(): MicCaptureOptions {
   return {
     echoCancellation: true,
     noiseSuppression: true,
-    autoGainControl: true,
+    autoGainControl: false,
     voiceIsolation: false,
   };
 }
