@@ -856,6 +856,7 @@ function Index() {
                     mutedParticipants={voice.mutedParticipants}
                     deafenedParticipants={voice.deafenedParticipants}
                     screenShareEnabled={voice.screenShareEnabled}
+                    screenShareEchoWarning={voice.screenShareEchoWarning}
                     screenShareHealth={voice.screenShareHealth}
                     screenShares={voice.screenShares}
                     liveShares={voice.liveShares}
