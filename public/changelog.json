@@ -1,30 +1,114 @@
 {
-  "version": "v1.26.0",
-  "releasedAt": "2026-12-03",
+  "version": "v1.27.0",
+  "releasedAt": "2026-12-30",
   "items": [
     {
-      "title": "feat(perfil): integra perfil ao design aprovado",
+      "title": "feat(ui): tema neutro com acentos e escala de raio concêntrico",
       "kind": "feat",
-      "pr": 217,
-      "summary": "Deixa o perfil com a sua cara! Escolha sua foto, seu nome de exibição e conte um pouco sobre você. Seu nome de usuário continua lá pra galera te encontrar."
+      "pr": 233,
+      "summary": "O tema padrão agora é neutro, com 7 temas no total. Dá pra escolher a cor de destaque entre os presets ou em Outra cor, ajustar a intensidade entre Suave, Padrão e Forte, e ver os cantos mais consistentes nas janelas e menus."
     },
     {
-      "title": "feat(chat): adicionar envio de imagens",
+      "title": "feat(ui): paleta Vozzera night, temas, campos visíveis e foto de perfil",
       "kind": "feat",
-      "pr": 216,
-      "summary": "Manda a imagem no chat! Print, meme ou aquela foto que precisava ser compartilhada: escolha no aparelho ou só copie e cole na conversa. Pode mandar até 10 de uma vez!"
+      "pr": 232,
+      "summary": "Nova paleta Vozzera night com tons frios, campos de texto mais fáceis de enxergar e seletor de tema na aba Aparência. Ao escolher uma foto de perfil, a prévia aparece na hora e só é enviada quando você clica em Salvar. Os ícones e o mascote também ganharam as novas cores."
     },
     {
-      "title": "feat(voice): adicionar câmera às salas de voz",
+      "title": "feat(dm): adiciona interface e estado de mensagens diretas 1-a-1",
       "kind": "feat",
-      "pr": 213,
-      "summary": "A resenha agora tem câmera! Quer ver a reação da galera em tempo real? Agora dá pra ligar a câmera na call, ampliar o vídeo de quem tá com você e trocar entre as câmeras do celular sem interromper o papo."
+      "pr": 231,
+      "summary": "Agora dá pra mandar mensagem direta 1 a 1 pelo cartão de perfil, em Enviar mensagem. Suas conversas ficam na seção Mensagens diretas da barra lateral com aviso de não lidas, e você recebe som e notificação se a aba estiver escondida."
+    },
+    {
+      "title": "feat(chat): adiciona reacoes e corrige citacao, links e badge de voz",
+      "kind": "feat",
+      "pr": 230,
+      "summary": "Reações chegaram no chat! Clique numa mensagem pra reagir com 8 emojis no menu. Além disso, clicar numa citação pula até a mensagem original (mesmo se precisar carregar histórico antigo), links dentro da prévia de resposta agora são clicáveis e o chat de voz mostra quantas mensagens ficaram sem ler quando fechado."
+    },
+    {
+      "title": "feat(ui): aplica redesign v3 borderless e mascote fantasma",
+      "kind": "feat",
+      "pr": 229,
+      "summary": "Visual novo sem bordas! A interface ficou mais limpa com superfícies em camadas, barra flutuante na call e o novo mascote Fantasma em 10 expressões diferentes pelo app."
+    },
+    {
+      "title": "feat(pwa): adiciona web push vapid, showNotification e deep link",
+      "kind": "feat",
+      "pr": 228,
+      "summary": "Notificações mais confiáveis no app instalado! Agora usamos Web Push pelo Service Worker e, ao clicar numa notificação, o Vozzera abre direto na sala certa. Se for sala de voz, ele mostra o chat sem entrar na call sozinho."
+    },
+    {
+      "title": "fix(auth): preserva aviso de sessao expirada e ignora cancelamento antigo",
+      "kind": "fix",
+      "pr": 226,
+      "summary": "Quando a sua sessão expirar, o aviso volta a aparecer certinho. Requisições antigas canceladas também não derrubam mais o login por engano."
+    },
+    {
+      "title": "fix(voice): remover bloco legado .dark e exibir aviso de eco no compartilhamento",
+      "kind": "fix",
+      "pr": 225,
+      "summary": "Ao compartilhar tela com áudio em navegadores que não isolam o próprio som, o Vozzera agora avisa quando há risco de eco."
     }
   ],
   "next": {
     "items": []
   },
   "releases": [
+    {
+      "version": "v1.27.0",
+      "releasedAt": "2026-12-30",
+      "items": [
+        {
+          "title": "feat(ui): tema neutro com acentos e escala de raio concêntrico",
+          "kind": "feat",
+          "pr": 233,
+          "summary": "O tema padrão agora é neutro, com 7 temas no total. Dá pra escolher a cor de destaque entre os presets ou em Outra cor, ajustar a intensidade entre Suave, Padrão e Forte, e ver os cantos mais consistentes nas janelas e menus."
+        },
+        {
+          "title": "feat(ui): paleta Vozzera night, temas, campos visíveis e foto de perfil",
+          "kind": "feat",
+          "pr": 232,
+          "summary": "Nova paleta Vozzera night com tons frios, campos de texto mais fáceis de enxergar e seletor de tema na aba Aparência. Ao escolher uma foto de perfil, a prévia aparece na hora e só é enviada quando você clica em Salvar. Os ícones e o mascote também ganharam as novas cores."
+        },
+        {
+          "title": "feat(dm): adiciona interface e estado de mensagens diretas 1-a-1",
+          "kind": "feat",
+          "pr": 231,
+          "summary": "Agora dá pra mandar mensagem direta 1 a 1 pelo cartão de perfil, em Enviar mensagem. Suas conversas ficam na seção Mensagens diretas da barra lateral com aviso de não lidas, e você recebe som e notificação se a aba estiver escondida."
+        },
+        {
+          "title": "feat(chat): adiciona reacoes e corrige citacao, links e badge de voz",
+          "kind": "feat",
+          "pr": 230,
+          "summary": "Reações chegaram no chat! Clique numa mensagem pra reagir com 8 emojis no menu. Além disso, clicar numa citação pula até a mensagem original (mesmo se precisar carregar histórico antigo), links dentro da prévia de resposta agora são clicáveis e o chat de voz mostra quantas mensagens ficaram sem ler quando fechado."
+        },
+        {
+          "title": "feat(ui): aplica redesign v3 borderless e mascote fantasma",
+          "kind": "feat",
+          "pr": 229,
+          "summary": "Visual novo sem bordas! A interface ficou mais limpa com superfícies em camadas, barra flutuante na call e o novo mascote Fantasma em 10 expressões diferentes pelo app."
+        },
+        {
+          "title": "feat(pwa): adiciona web push vapid, showNotification e deep link",
+          "kind": "feat",
+          "pr": 228,
+          "summary": "Notificações mais confiáveis no app instalado! Agora usamos Web Push pelo Service Worker e, ao clicar numa notificação, o Vozzera abre direto na sala certa. Se for sala de voz, ele mostra o chat sem entrar na call sozinho."
+        },
+        {
+          "title": "fix(auth): preserva aviso de sessao expirada e ignora cancelamento antigo",
+          "kind": "fix",
+          "pr": 226,
+          "summary": "Quando a sua sessão expirar, o aviso volta a aparecer certinho. Requisições antigas canceladas também não derrubam mais o login por engano."
+        },
+        {
+          "title": "fix(voice): remover bloco legado .dark e exibir aviso de eco no compartilhamento",
+          "kind": "fix",
+          "pr": 225,
+          "summary": "Ao compartilhar tela com áudio em navegadores que não isolam o próprio som, o Vozzera agora avisa quando há risco de eco."
+        }
+      ]
+    },
     {
       "version": "v1.26.0",
       "releasedAt": "2026-12-03",
