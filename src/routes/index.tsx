@@ -55,6 +55,7 @@ import {
   shouldShowNotificationsNudge,
   writeNotificationsNudgeAsked,
 } from "@/lib/vozzera/notifications";
+import { readRoomParamFromSearch, withRoomSearchParam } from "@/lib/vozzera/push";
 import { useEditLastRequest } from "@/lib/vozzera/use-edit-last-request";
 import { useInactivity } from "@/lib/vozzera/use-inactivity";
 import { ReplyTargetProvider, useReplyTarget } from "@/lib/vozzera/use-reply-target";
@@ -103,6 +104,9 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const awayEndedRef = useRef<(event: AwayEndedEvent) => void>(() => undefined);
+  const initialUrlRoomRef = useRef<string | null>(
+    typeof window === "undefined" ? null : readRoomParamFromSearch(window.location.search),
+  );
   const handleAwayEndedEvent = useCallback(
     (event: AwayEndedEvent) => awayEndedRef.current(event),
     [],
@@ -270,6 +274,16 @@ function Index() {
     [voiceChatOpen, visibleVoiceRoomId, openRoom],
   );
 
+  const handleRevealVoiceRoom = useCallback(
+    (room: Room) => {
+      setSidebarOpen(false);
+      setVisibleVoiceRoomId(room.id);
+      setVoiceChatOpen(true);
+      void openRoom(room);
+    },
+    [openRoom],
+  );
+
   const handleOpenRoomSettings = useCallback((room: Room) => {
     setSidebarOpen(false);
     setSettingsRoomId(room.id);
@@ -428,6 +442,41 @@ function Index() {
   useEffect(() => {
     setSearchQuery("");
   }, [activeRoom?.id]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !activeRoom?.id || rooms.length === 0) return;
+    const requestedRoomId = initialUrlRoomRef.current;
+    if (requestedRoomId) {
+      initialUrlRoomRef.current = null;
+      const requestedRoom = rooms.find((room) => room.id === requestedRoomId);
+      if (requestedRoom?.has_voice) {
+        handleRevealVoiceRoom(requestedRoom);
+        return;
+      }
+    }
+    const nextUrl = withRoomSearchParam(window.location.href, activeRoom.id);
+    if (nextUrl === window.location.href) return;
+    window.history.replaceState(window.history.state, "", nextUrl);
+  }, [activeRoom?.id, rooms, handleRevealVoiceRoom]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent<unknown>) => {
+      const data = event.data;
+      if (!data || typeof data !== "object") return;
+      const payload = data as { type?: unknown; roomId?: unknown };
+      if (payload.type !== "OPEN_ROOM" || typeof payload.roomId !== "string") return;
+      const room = rooms.find((item) => item.id === payload.roomId);
+      if (!room) return;
+      if (room.has_voice) {
+        handleRevealVoiceRoom(room);
+        return;
+      }
+      handleSelectRoom(room);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [rooms, handleSelectRoom, handleRevealVoiceRoom]);
 
   useEffect(() => {
     if (paletteOpen || !pendingSearchFocusRef.current) return;

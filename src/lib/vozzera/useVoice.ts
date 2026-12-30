@@ -61,7 +61,7 @@ import {
 } from "./voice";
 import type { MicDevice, ScreenShareIntent } from "./voice";
 import { screenShareErrorMessageFor } from "./screen-share-errors";
-import { canNotify, initialNotificationsEnabled } from "./notifications";
+import { canNotify, initialNotificationsEnabled, showLocalNotification } from "./notifications";
 import {
   createIdlePermissionGate,
   isIdleDetectionSupported,
@@ -224,6 +224,7 @@ function editableDetailsFor(target: EventTarget | null) {
 
 type RoomEventHandlerCtx = {
   room: LiveKitRoom;
+  roomId: string;
   RoomEvent: typeof import("livekit-client").RoomEvent;
   ParticipantEvent: typeof import("livekit-client").ParticipantEvent;
   TrackEvent: typeof import("livekit-client").TrackEvent;
@@ -285,6 +286,7 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
   const shareViewers = new Set<string>();
   const {
     room,
+    roomId,
     RoomEvent,
     ParticipantEvent,
     TrackEvent,
@@ -499,7 +501,11 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
       typeof document !== "undefined" &&
       canNotify(notificationsEnabledRef.current, document.hidden)
     ) {
-      new Notification("Chamada de voz", { body: `${name} entrou na chamada` });
+      void showLocalNotification("Chamada de voz", {
+        body: `${name} entrou na chamada`,
+        tag: `voice:${roomId}`,
+        data: { roomId, url: `/?room=${encodeURIComponent(roomId)}` },
+      });
     }
 
     playVoiceActionSound("join");
@@ -518,7 +524,11 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
       typeof document !== "undefined" &&
       canNotify(notificationsEnabledRef.current, document.hidden)
     ) {
-      new Notification("Chamada de voz", { body: `${name} saiu da chamada` });
+      void showLocalNotification("Chamada de voz", {
+        body: `${name} saiu da chamada`,
+        tag: `voice:${roomId}`,
+        data: { roomId, url: `/?room=${encodeURIComponent(roomId)}` },
+      });
     }
   });
 
@@ -1163,6 +1173,7 @@ export function useVoice(options?: UseVoiceOptions) {
 
         setupRoomHandlers({
           room,
+          roomId,
           RoomEvent,
           ParticipantEvent,
           TrackEvent,

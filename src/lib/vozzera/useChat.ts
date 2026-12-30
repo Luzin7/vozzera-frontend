@@ -65,9 +65,16 @@ import {
   notificationPermissionGranted,
   playMessageSound,
   readSoundEnabled,
+  showLocalNotification,
   writeNotificationsEnabled,
   writeSoundEnabled,
 } from "@/lib/vozzera/notifications";
+import {
+  isPushSupported,
+  readRoomParamFromSearch,
+  syncPushSubscription,
+  unsubscribePush,
+} from "@/lib/vozzera/push";
 import {
   diffRoomSubscriptions,
   HISTORY_REFETCH_DELAY_MS,
@@ -244,6 +251,7 @@ export function useChat(options?: ChatOptions) {
 
   const endSession = useCallback(() => {
     advanceSessionEpoch();
+    void unsubscribePush({ notifyBackend: false });
     sessionLoadIdRef.current += 1;
     sessionPresenceAbortRef.current?.abort();
     sessionPresenceAbortRef.current = null;
@@ -357,6 +365,13 @@ export function useChat(options?: ChatOptions) {
         ]),
       );
       setAuthed(true);
+      if (notificationsEnabledRef.current && notificationPermissionGranted()) {
+        void syncPushSubscription(true).then((status) => {
+          if (status === "error") {
+            console.warn("Falha ao sincronizar assinatura Web Push.");
+          }
+        });
+      }
       if (!presence) startPresenceResync();
     } catch (err) {
       if (loadId !== sessionLoadIdRef.current) return;
@@ -473,8 +488,13 @@ export function useChat(options?: ChatOptions) {
             typeof document !== "undefined" &&
             canNotify(notificationsEnabledRef.current, document.hidden)
           ) {
-            new Notification(`# ${room?.name ?? "Sala"}`, {
+            void showLocalNotification(`# ${room?.name ?? "Sala"}`, {
               body: `${event.username ?? "Alguém"}: ${event.content ?? ""}`,
+              tag: `room:${event.room_id}`,
+              data: {
+                roomId: event.room_id,
+                url: `/?room=${encodeURIComponent(event.room_id)}`,
+              },
             });
           }
 
@@ -883,12 +903,17 @@ export function useChat(options?: ChatOptions) {
     if (selectedInitialRoomRef.current || activeRoom || rooms.length === 0) return;
 
     const storage = typeof localStorage === "undefined" ? null : localStorage;
+    const requestedId =
+      typeof window === "undefined" ? null : readRoomParamFromSearch(window.location.search);
+    const requestedRoom = requestedId
+      ? rooms.find((room) => room.id === requestedId && !room.has_voice)
+      : undefined;
     const persistedId = readActiveRoomId(storage);
-    const target = persistedId
+    const persistedRoom = persistedId
       ? rooms.find((room) => room.id === persistedId && !room.has_voice)
       : undefined;
 
-    const room = target ?? firstTextRoom(rooms);
+    const room = requestedRoom ?? persistedRoom ?? firstTextRoom(rooms);
 
     if (room) {
       selectedInitialRoomRef.current = true;
@@ -969,6 +994,7 @@ export function useChat(options?: ChatOptions) {
   );
 
   const logout = useCallback(async () => {
+    await unsubscribePush();
     try {
       await logoutApi();
     } catch {
@@ -1014,6 +1040,7 @@ export function useChat(options?: ChatOptions) {
     if (!next) {
       writeNotificationsEnabled(typeof localStorage === "undefined" ? null : localStorage, false);
       setNotificationsEnabled(false);
+      if (isPushSupported()) void syncPushSubscription(false);
       return;
     }
 
@@ -1031,6 +1058,13 @@ export function useChat(options?: ChatOptions) {
 
     writeNotificationsEnabled(typeof localStorage === "undefined" ? null : localStorage, true);
     setNotificationsEnabled(true);
+    if (!isPushSupported()) return;
+    const status = await syncPushSubscription(true);
+    if (status === "error") {
+      toast.error("Não foi possível ativar as notificações em segundo plano.", {
+        id: "push-sync-failed",
+      });
+    }
   }, []);
 
   const toggleSound = useCallback(async () => {

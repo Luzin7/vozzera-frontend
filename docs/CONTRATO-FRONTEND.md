@@ -282,6 +282,33 @@ Requer sessão e acesso à sala da mensagem. Responde `{ url, url_expires_at }`;
 
 O histórico das mensagens inclui `attachments`, uma lista dos mesmos objetos de anexo.
 
+### Web Push
+
+#### `GET /api/push/config`
+
+Requer sessão. Responde `{ "enabled": boolean, "public_key": "string" }`. Quando `enabled` for `false`, o frontend não tenta criar assinatura push.
+
+#### `POST /api/push/subscriptions`
+
+Requer sessão. Corpo JSON `{ "endpoint": "string", "p256dh": "string", "auth": "string" }`. Responde `204`.
+
+#### `DELETE /api/push/subscriptions`
+
+Requer sessão. Corpo JSON `{ "endpoint": "string" }`. Responde `204`. O frontend envia essa remoção antes de `POST /api/logout` para que o cookie de sessão ainda esteja válido.
+
+Payload de notificação push enviado ao Service Worker:
+
+```jsonc
+{
+  "title": "string",
+  "body": "string",
+  "room_id": "string",
+  "tag": "string", // "room:<room_id>" ou "voice:<room_id>"
+  "url": "string", // "/?room=<room_id>"
+  "kind": "chat" | "voice",
+}
+```
+
 ## WebSocket
 
 Endpoint autenticado `GET /api/ws`, na mesma base da API (http→ws, https→wss).

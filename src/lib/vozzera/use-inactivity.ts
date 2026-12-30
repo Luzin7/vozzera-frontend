@@ -23,7 +23,7 @@ import {
   onIdleChange,
   refreshedActivityAt,
 } from "@/lib/vozzera/idle-detection";
-import { canNotify } from "@/lib/vozzera/notifications";
+import { canNotify, showLocalNotification } from "@/lib/vozzera/notifications";
 import { playVoiceActionSound, soundForWarningTier } from "@/lib/vozzera/voice-sounds";
 import type { VoicePresence } from "@/lib/vozzera/chat";
 import type { AwayEndedEvent } from "@/lib/vozzera/useChat";
@@ -64,18 +64,22 @@ type InactivityOptions = {
 
 export type InactivityWarning = { alone: boolean; text: string };
 
-function notifyWhenHidden(enabled: boolean, body: string, onContinue?: () => void): void {
+type NotifyWhenHiddenOptions = {
+  enabled: boolean;
+  body: string;
+  roomId: string | null;
+  onContinue?: () => void;
+};
+
+function notifyWhenHidden({ enabled, body, roomId, onContinue }: NotifyWhenHiddenOptions): void {
   if (typeof document === "undefined" || !canNotify(enabled, document.hidden)) return;
-  try {
-    const notification = new Notification(NOTIFICATION_TITLE, { body });
-    if (onContinue === undefined) return;
-    notification.onclick = () => {
-      notification.close();
-      onContinue();
-    };
-  } catch {
-    // some mobile browsers throw "Illegal constructor"; the in-page warning still shows
-  }
+  void showLocalNotification(NOTIFICATION_TITLE, {
+    body,
+    ...(roomId
+      ? { tag: `voice:${roomId}`, data: { roomId, url: `/?room=${encodeURIComponent(roomId)}` } }
+      : {}),
+    ...(onContinue ? { onClick: onContinue } : {}),
+  });
 }
 
 function intentFrom(info: AwayInfo | null): AwayIntent | null {
@@ -157,7 +161,11 @@ export function useInactivity({
       resetWarnings();
       playVoiceActionSound("inactivity-away");
       const parking = action === "away" ? current.goAway("idle") : current.leaveForInactivity();
-      notifyWhenHidden(notify, action === "away" ? OWN_AWAY_TEXT : exitNoticeTextFor("inactivity"));
+      notifyWhenHidden({
+        enabled: notify,
+        body: action === "away" ? OWN_AWAY_TEXT : exitNoticeTextFor("inactivity"),
+        roomId: current.activeRoomId,
+      });
       void parking
         .catch(() => undefined)
         .finally(() => {
@@ -179,7 +187,12 @@ export function useInactivity({
       }
       if (warnedRef.current) return;
       warnedRef.current = true;
-      notifyWhenHidden(latestRef.current.notificationsEnabled, text, continueHere);
+      notifyWhenHidden({
+        enabled: latestRef.current.notificationsEnabled,
+        body: text,
+        roomId: latestRef.current.voice.activeRoomId,
+        onContinue: continueHere,
+      });
     },
     [continueHere],
   );

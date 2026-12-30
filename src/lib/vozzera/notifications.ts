@@ -1,3 +1,5 @@
+import { resolveServiceWorkerRegistration } from "@/lib/vozzera/service-worker";
+
 export const NOTIFICATIONS_STORAGE_KEY = "vozzera:notifications-enabled";
 export const SOUND_STORAGE_KEY = "vozzera:sound-enabled";
 export const NOTIFICATIONS_NUDGE_STORAGE_KEY = "vozzera:notifications-nudge-asked";
@@ -89,6 +91,42 @@ export function initialNotificationsEnabled(storage: NotificationStorage | null)
 
 export function canNotify(enabled: boolean, hidden: boolean): boolean {
   return enabled && hidden && notificationPermissionGranted();
+}
+
+export type LocalNotificationOptions = NotificationOptions & {
+  onClick?: () => void;
+};
+
+async function showViaServiceWorker(title: string, options: NotificationOptions): Promise<boolean> {
+  const registration = await resolveServiceWorkerRegistration();
+  if (typeof registration?.showNotification !== "function") return false;
+
+  try {
+    await registration.showNotification(title, options);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function showLocalNotification(
+  title: string,
+  options: LocalNotificationOptions = {},
+): Promise<void> {
+  const { onClick, ...notificationOptions } = options;
+  if (await showViaServiceWorker(title, notificationOptions)) return;
+  if (typeof Notification === "undefined") return;
+
+  try {
+    const notification = new Notification(title, notificationOptions);
+    if (onClick === undefined) return;
+    notification.onclick = () => {
+      notification.close();
+      onClick();
+    };
+  } catch {
+    // alguns navegadores móveis lançam Illegal constructor para new Notification
+  }
 }
 
 let messageSoundContext: AudioContext | null = null;

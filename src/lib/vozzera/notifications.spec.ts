@@ -10,6 +10,7 @@ import {
   readNotificationsNudgeAsked,
   readSoundEnabled,
   shouldShowNotificationsNudge,
+  showLocalNotification,
   SOUND_STORAGE_KEY,
   writeNotificationsEnabled,
   writeNotificationsNudgeAsked,
@@ -230,5 +231,108 @@ describe("playMessageSound", () => {
 
     expect(FakeAudioContext.instances).toHaveLength(1);
     expect(FakeAudioContext.instances[0]?.resumed).toBe(true);
+  });
+});
+
+describe("showLocalNotification", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("prefers service worker registration.showNotification when available", async () => {
+    const showNotification = vi.fn(async () => undefined);
+    const NotificationMock = vi.fn();
+    vi.stubGlobal("Notification", NotificationMock);
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        getRegistration: vi.fn(async () => ({ showNotification })),
+        ready: Promise.resolve({ showNotification }),
+      },
+    });
+
+    await showLocalNotification("# geral", {
+      body: "oi",
+      tag: "room:r1",
+      data: { roomId: "r1", url: "/?room=r1" },
+      onClick: () => undefined,
+    });
+
+    expect(showNotification).toHaveBeenCalledWith("# geral", {
+      body: "oi",
+      tag: "room:r1",
+      data: { roomId: "r1", url: "/?room=r1" },
+    });
+    expect(NotificationMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to new Notification when no service worker is registered", async () => {
+    const close = vi.fn();
+    const onClick = vi.fn();
+    const instance = { close, onclick: null as (() => void) | null };
+    const NotificationMock = vi.fn(function () {
+      return instance;
+    });
+    vi.stubGlobal("Notification", NotificationMock);
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        getRegistration: vi.fn(async () => undefined),
+        ready: new Promise(() => undefined),
+      },
+    });
+
+    await showLocalNotification("Chamada de voz", { body: "aviso", onClick });
+
+    expect(NotificationMock).toHaveBeenCalledWith("Chamada de voz", { body: "aviso" });
+    instance.onclick?.();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back safely when registration.showNotification rejects", async () => {
+    const showNotification = vi.fn(async () => {
+      throw new Error("blocked");
+    });
+    const NotificationMock = vi.fn();
+    vi.stubGlobal("Notification", NotificationMock);
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        getRegistration: vi.fn(async () => ({ showNotification })),
+        ready: Promise.resolve({ showNotification }),
+      },
+    });
+
+    await expect(showLocalNotification("Vozzera", { body: "teste" })).resolves.toBeUndefined();
+    expect(NotificationMock).toHaveBeenCalledWith("Vozzera", { body: "teste" });
+  });
+
+  it("swallows errors when new Notification throws Illegal constructor", async () => {
+    vi.stubGlobal(
+      "Notification",
+      vi.fn(function () {
+        throw new TypeError("Illegal constructor");
+      }),
+    );
+    vi.stubGlobal("navigator", {});
+
+    await expect(showLocalNotification("Vozzera", { body: "teste" })).resolves.toBeUndefined();
+  });
+
+  it("falls back to new Notification when serviceWorker.ready hangs past timeout", async () => {
+    vi.useFakeTimers();
+    const NotificationMock = vi.fn();
+    vi.stubGlobal("Notification", NotificationMock);
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        getRegistration: vi.fn(async () => ({})),
+        ready: new Promise(() => undefined),
+      },
+    });
+
+    const pending = showLocalNotification("Vozzera", { body: "timeout" });
+    await vi.advanceTimersByTimeAsync(3000);
+    await pending;
+
+    expect(NotificationMock).toHaveBeenCalledWith("Vozzera", { body: "timeout" });
+    vi.useRealTimers();
   });
 });
