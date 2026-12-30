@@ -9,6 +9,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { DialogTitle } from "@/components/ui/dialog";
+import { FantasmaMascot } from "@/components/vozzera/FantasmaMascot";
 import {
   buildCommandActions,
   commandActionSearchValue,
@@ -124,7 +125,10 @@ export function CommandPalette({
       <DialogTitle className="sr-only">Paleta de comandos</DialogTitle>
       <CommandInput value={query} onValueChange={setQuery} placeholder="Buscar salas e ações…" />
       <CommandList>
-        <CommandEmpty>Nada encontrado.</CommandEmpty>
+        <CommandEmpty className="py-8 text-center text-sm text-ink2">
+          <FantasmaMascot variant="procurando" size={56} className="mx-auto mb-2" />
+          <p>Nada encontrado.</p>
+        </CommandEmpty>
         {groups.map(([group, groupActions]) => (
           <CommandGroup key={group} heading={group}>
             {groupActions.map((action) => (
@@ -132,9 +136,12 @@ export function CommandPalette({
                 key={action.id}
                 value={commandActionSearchValue(action)}
                 onSelect={() => runAction(action)}
+                className="rounded-[12px]"
               >
                 <span className="min-w-0 flex-1 truncate">{action.label}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{action.hint}</span>
+                <span className="shrink-0 font-mono text-xs tabular-nums text-ink3">
+                  {action.hint}
+                </span>
               </CommandItem>
             ))}
           </CommandGroup>

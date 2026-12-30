@@ -19,8 +19,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { FantasmaMascot } from "@/components/vozzera/FantasmaMascot";
 import { MessageItem } from "@/components/vozzera/MessageItem";
-import { Papo } from "@/components/vozzera/Papo";
 import { TypingIndicator } from "@/components/vozzera/TypingIndicator";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -327,8 +327,9 @@ export const MessageList = memo(function MessageList({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div>
-            <p className="text-base font-medium text-foreground">Nenhuma mensagem encontrada</p>
-            <p className="mt-1 text-[15px] text-muted-foreground">
+            <FantasmaMascot variant="procurando" size={56} className="mx-auto mb-3" />
+            <p className="text-base font-medium text-ink1">Nenhuma mensagem encontrada</p>
+            <p className="mt-1 text-[15px] text-ink2">
               Nada no histórico carregado combina com “{searchTerm}”.
             </p>
           </div>
@@ -343,11 +344,9 @@ export const MessageList = memo(function MessageList({
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div>
-            {showEmptyMascot && <Papo size={48} className="mx-auto mb-3" />}
-            <p className="text-base font-medium text-foreground">
-              Silêncio absoluto em #{roomName}
-            </p>
-            <p className="mt-1 text-[15px] text-muted-foreground">Manda a primeira mensagem.</p>
+            {showEmptyMascot && <FantasmaMascot variant="oi" size={48} className="mx-auto mb-3" />}
+            <p className="text-base font-medium text-ink1">Silêncio absoluto em #{roomName}</p>
+            <p className="mt-1 text-[15px] text-ink2">Manda a primeira mensagem.</p>
           </div>
         </div>
         <TypingIndicator text={typingText} />
@@ -358,7 +357,7 @@ export const MessageList = memo(function MessageList({
   return (
     <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
       {historyFailed && (
-        <div className="flex items-center justify-center gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+        <div className="flex items-center justify-center gap-2 bg-panel/80 px-3 py-1.5 text-xs text-ink2">
           <span>Não consegui atualizar o histórico.</span>
           <Button
             type="button"
@@ -411,11 +410,11 @@ export const MessageList = memo(function MessageList({
                   <li
                     role="separator"
                     aria-label={dateLabel}
-                    className="flex items-center gap-3 py-4 text-xs text-muted-foreground"
+                    className="flex items-center gap-3 py-4 font-mono text-xs text-ink3"
                   >
-                    <span className="h-px flex-1 bg-border" />
+                    <span className="h-px flex-1 bg-raised" />
                     <span>{dateLabel}</span>
-                    <span className="h-px flex-1 bg-border" />
+                    <span className="h-px flex-1 bg-raised" />
                   </li>
                 )}
                 {startsUnreadGroup && (
@@ -423,11 +422,11 @@ export const MessageList = memo(function MessageList({
                     ref={unreadMarkerRef}
                     role="separator"
                     aria-label="Mensagens não lidas"
-                    className="flex items-center gap-3 py-4 text-xs font-medium text-primary"
+                    className="flex items-center gap-3 py-4 text-xs font-medium text-amber"
                   >
-                    <span className="h-px flex-1 bg-primary" />
+                    <span className="h-px flex-1 bg-amber/60" />
                     <span>Não lidas desde a sua última visita</span>
-                    <span className="h-px flex-1 bg-primary" />
+                    <span className="h-px flex-1 bg-amber/60" />
                   </li>
                 )}
                 <MessageItem
@@ -456,7 +455,7 @@ export const MessageList = memo(function MessageList({
         <button
           type="button"
           onClick={scrollToBottom}
-          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-md"
+          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-amber px-3.5 py-2 text-sm font-medium text-amber-ink shadow-float"
         >
           Ir para a última mensagem
         </button>
@@ -468,7 +467,7 @@ export const MessageList = memo(function MessageList({
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
       >
-        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
+        <AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-[18px] bg-panel shadow-float">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir mensagem?</AlertDialogTitle>
             <AlertDialogDescription>

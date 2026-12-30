@@ -15,8 +15,8 @@ vi.mock("@/lib/vozzera/api", async (importOriginal) => ({
   register: vi.fn(),
 }));
 
-const WAVING = 'img[src="/mascot/papo-oi.svg"]';
-const CELEBRATING = 'img[src="/mascot/papo-festa.svg"]';
+const WAVING = 'img[src="/mascot/fantasma-oi.svg"]';
+const CELEBRATING = 'img[src="/mascot/fantasma-festa.svg"]';
 
 const renderForm = () => {
   const onAuthenticated = vi.fn();

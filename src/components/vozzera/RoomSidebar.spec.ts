@@ -80,10 +80,12 @@ afterEach(() => {
 });
 
 describe("RoomSidebar brand", () => {
-  it("shows the Papo glyph next to the name", () => {
+  it("shows the Fantasma glyph next to the name", () => {
     const view = renderSidebar();
 
-    expect(view.container.querySelector("img")?.getAttribute("src")).toBe("/icons/glyph.svg");
+    expect(view.container.querySelector("img")?.getAttribute("src")).toBe(
+      "/mascot/fantasma-glifo.svg",
+    );
   });
 
   it("labels the sections in sentence case", () => {

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 30 140 172" role="img" aria-label="Fantasminha · Glifo"><title>Fantasminha · Glifo</title><defs>
+          <linearGradient id="glifo-shell" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FCF9F4"/>
+            <stop offset="68%" stop-color="#EAE1D6"/>
+            <stop offset="100%" stop-color="#D2C5B5"/>
+          </linearGradient>
+          <linearGradient id="glifo-crest" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFB146"/>
+            <stop offset="100%" stop-color="#DF8619"/>
+          </linearGradient>
+        </defs>
+        <rect x="76" y="38" width="88" height="22" rx="11" fill="url(#glifo-crest)"/>
+        <path d="M62 126 C62 84 86 67 120 67 C154 67 178 84 178 126 V176 C178 189 167 194 158 186 L146 175 C140 169 132 169 126 175 L120 181 L114 175 C108 169 100 169 94 175 L82 186 C73 194 62 189 62 176 Z" fill="url(#glifo-shell)"/>
+        <rect x="86" y="110" width="19" height="29" rx="9.5" fill="#1C1613"/>
+        <rect x="135" y="110" width="19" height="29" rx="9.5" fill="#1C1613"/></svg>

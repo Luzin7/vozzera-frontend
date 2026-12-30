@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { CallDuration } from "@/components/vozzera/CallDuration";
+import { FantasmaMascot } from "@/components/vozzera/FantasmaMascot";
 import { ParticipantMenu } from "@/components/vozzera/ParticipantMenu";
 import { SpeakingRing } from "@/components/vozzera/SpeakingRing";
 import type { AwayPresence } from "@/lib/vozzera/away";
@@ -99,9 +100,9 @@ const LEAVE_LABEL = "Sair da chamada";
 const ROW_ACTION_PADDING = ["pr-2", "pr-10", "pr-[4.5rem]"] as const;
 
 const statusColor: Record<SocketStatus, string> = {
-  open: "bg-primary",
-  connecting: "bg-muted-foreground",
-  closed: "bg-destructive",
+  open: "bg-live",
+  connecting: "bg-ink3",
+  closed: "bg-danger",
 };
 
 function RoomRowActions({
@@ -259,12 +260,10 @@ export const RoomSidebar = memo(function RoomSidebar({
 
   if (loading) {
     return (
-      <aside
-        className={cn("flex w-60 shrink-0 flex-col border-r border-border bg-sidebar", className)}
-      >
-        <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 pr-16 md:pr-4">
-          <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-sidebar-foreground">
-            <img src="/icons/glyph.svg" alt="" className="h-7 w-7" />
+      <aside className={cn("flex w-60 shrink-0 flex-col bg-console", className)}>
+        <div className="flex h-14 items-center justify-between px-4 pr-16 md:pr-4">
+          <span className="flex items-center gap-2.5 text-lg font-medium tracking-[-0.02em] text-ink1">
+            <FantasmaMascot variant="glifo" size={18} tile />
             <span>Vozzera</span>
           </span>
         </div>
@@ -272,26 +271,26 @@ export const RoomSidebar = memo(function RoomSidebar({
           <section>
             <Skeleton className="mb-2 ml-2 mt-1 h-3 w-14" />
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="mb-1.5 h-8 w-full" />
+              <Skeleton key={i} className="mb-1.5 h-8 w-full rounded-[12px]" />
             ))}
           </section>
           <section>
             <Skeleton className="mb-2 ml-2 mt-1 h-3 w-14" />
-            <Skeleton className="mb-1.5 h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
+            <Skeleton className="mb-1.5 h-8 w-full rounded-[12px]" />
+            <Skeleton className="h-8 w-full rounded-[12px]" />
           </section>
           <section>
             <Skeleton className="mb-2 ml-2 mt-1 h-3 w-14" />
-            <Skeleton className="mb-1.5 h-8 w-full" />
+            <Skeleton className="mb-1.5 h-8 w-full rounded-[12px]" />
           </section>
         </nav>
-        <div className="border-t border-sidebar-border p-3">
+        <div className="bg-void/50 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 space-y-1.5">
               <Skeleton className="h-3.5 w-24" />
               <Skeleton className="h-3 w-16" />
             </div>
-            <Skeleton className="h-8 w-8 rounded-md" />
+            <Skeleton className="h-8 w-8 rounded-[10px]" />
           </div>
         </div>
       </aside>
@@ -299,20 +298,17 @@ export const RoomSidebar = memo(function RoomSidebar({
   }
 
   return (
-    <aside
-      ref={sidebarRef}
-      className={cn("flex w-60 shrink-0 flex-col border-r border-border bg-sidebar", className)}
-    >
-      <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4 pr-16 md:pr-4">
-        <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-sidebar-foreground">
-          <img src="/icons/glyph.svg" alt="" className="h-7 w-7" />
+    <aside ref={sidebarRef} className={cn("flex w-60 shrink-0 flex-col bg-console", className)}>
+      <div className="flex h-14 items-center justify-between px-4 pr-16 md:pr-4">
+        <span className="flex items-center gap-2.5 text-lg font-medium tracking-[-0.02em] text-ink1">
+          <FantasmaMascot variant="glifo" size={18} tile />
           <span>Vozzera</span>
         </span>
         {canManageRooms && (
           <Button
             size="icon"
             variant="ghost"
-            className="h-11 w-11 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
+            className="h-11 w-11 rounded-[12px] text-ink3 transition-colors hover:bg-hover hover:text-ink1 md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
             onClick={onCreateRoom}
           >
             <Plus />
@@ -323,43 +319,39 @@ export const RoomSidebar = memo(function RoomSidebar({
 
       <nav className="flex-1 space-y-5 overflow-y-auto p-2">
         <section>
-          <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground">Texto</h2>
+          <h2 className="px-2 py-1 text-xs font-medium text-ink3">Texto</h2>
           {textRooms.length === 0 && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">Nenhuma sala ainda.</p>
+            <p className="px-2 py-1 text-xs text-ink3">Nenhuma sala ainda.</p>
           )}
           {textRooms.map((room) => (
-            <div key={room.id} className="group relative rounded-md py-0.5">
+            <div key={room.id} className="group relative rounded-[12px] py-0.5">
               <RoomRowTooltip name={room.name} note={room.staff_only ? STAFF_ONLY_NOTE : undefined}>
                 <Button
                   variant="ghost"
                   data-room-nav="text"
                   onClick={() => onSelectRoom(room)}
                   onKeyDown={(event) => focusRoom(event, "text")}
-                  className={`flex min-h-11 w-full min-w-0 justify-start gap-2 rounded-md py-1 pl-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 [&_svg]:size-4.5 ${ROW_ACTION_PADDING[Number(canManageRooms)]} ${
+                  className={`flex min-h-11 w-full min-w-0 justify-start gap-2 rounded-[12px] py-1 pl-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 [&_svg]:size-4.5 ${ROW_ACTION_PADDING[Number(canManageRooms)]} ${
                     room.id === activeRoomId
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                      ? "bg-raised font-medium text-ink1 shadow-sheen"
+                      : "text-ink2 hover:bg-hover hover:text-ink1"
                   }`}
                 >
                   <Hash className="opacity-70" />
                   <span
                     data-room-name=""
-                    className={
-                      unread[room.id]
-                        ? "truncate font-semibold text-sidebar-foreground"
-                        : "truncate"
-                    }
+                    className={unread[room.id] ? "truncate font-medium text-ink1" : "truncate"}
                   >
                     {room.name}
                   </span>
                   {room.staff_only && (
                     <span className="inline-flex shrink-0">
-                      <Lock aria-hidden="true" className="size-3! text-muted-foreground" />
+                      <Lock aria-hidden="true" className="size-3! text-ink3" />
                       <span className="sr-only">{STAFF_ONLY_NOTE}</span>
                     </span>
                   )}
                   {unread[room.id] ? (
-                    <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground">
+                    <span className="ml-auto rounded-full bg-amber px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-amber-ink">
                       {unread[room.id]}
                     </span>
                   ) : null}
@@ -380,9 +372,9 @@ export const RoomSidebar = memo(function RoomSidebar({
         </section>
 
         <section>
-          <h2 className="px-2 py-1 text-xs font-semibold text-muted-foreground">Voz</h2>
+          <h2 className="px-2 py-1 text-xs font-medium text-ink3">Voz</h2>
           {voiceRooms.length === 0 && (
-            <p className="px-2 py-1 text-xs text-muted-foreground">Nenhuma sala de voz.</p>
+            <p className="px-2 py-1 text-xs text-ink3">Nenhuma sala de voz.</p>
           )}
           {voiceRooms.map((room) => {
             const isConnected = room.id === voiceRoomId;
@@ -392,7 +384,7 @@ export const RoomSidebar = memo(function RoomSidebar({
             const actionCount = Number(isConnected) + Number(canManageRooms);
             const isConnecting = isConnected && voiceStatus === "connecting";
             return (
-              <div key={room.id} className="group flex flex-col rounded-md py-0.5">
+              <div key={room.id} className="group flex flex-col rounded-[12px] py-0.5">
                 <div className="relative">
                   <RoomRowTooltip
                     name={room.name}
@@ -403,10 +395,10 @@ export const RoomSidebar = memo(function RoomSidebar({
                       data-room-nav="voice"
                       onClick={() => onSelectVoiceRoom(room)}
                       onKeyDown={(event) => focusRoom(event, "voice")}
-                      className={`flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-md py-1 pl-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 [&_svg]:size-4.5 ${ROW_ACTION_PADDING[actionCount]} ${
+                      className={`flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-[12px] py-1 pl-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 [&_svg]:size-4.5 ${ROW_ACTION_PADDING[actionCount]} ${
                         isSelected
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                          ? "bg-raised font-medium text-ink1 shadow-sheen"
+                          : "text-ink2 hover:bg-hover hover:text-ink1"
                       }`}
                     >
                       <Volume2 className="opacity-70" />
@@ -415,7 +407,7 @@ export const RoomSidebar = memo(function RoomSidebar({
                       </span>
                       {room.staff_only && (
                         <span className="inline-flex shrink-0">
-                          <Lock aria-hidden="true" className="size-3! text-muted-foreground" />
+                          <Lock aria-hidden="true" className="size-3! text-ink3" />
                           <span className="sr-only">{STAFF_ONLY_NOTE}</span>
                         </span>
                       )}
@@ -423,11 +415,11 @@ export const RoomSidebar = memo(function RoomSidebar({
                         {onlineParticipants.length > 0 && !isConnecting && (
                           <CallDuration
                             startedAt={callSessions[room.id] ?? null}
-                            className="min-w-[7ch] text-right text-[11px] tabular-nums text-muted-foreground"
+                            className="min-w-[7ch] text-right font-mono text-[11px] tabular-nums text-ink3"
                           />
                         )}
                         {unread[room.id] ? (
-                          <span className="rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground">
+                          <span className="rounded-full bg-amber px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-amber-ink">
                             {unread[room.id]}
                           </span>
                         ) : null}
@@ -485,14 +477,14 @@ export const RoomSidebar = memo(function RoomSidebar({
                         <span className="flex min-w-0 items-center gap-2">
                           <SpeakingRing
                             identity={identity}
-                            baseClassName="flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-offset-sidebar transition-[box-shadow] duration-150 motion-reduce:transition-none"
-                            speakingClassName="ring-2 ring-primary ring-offset-2"
-                            idleClassName="ring-0 ring-offset-0"
+                            baseClassName="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] transition-[box-shadow] duration-150 motion-reduce:transition-none"
+                            speakingClassName="shadow-[0_0_0_2px_var(--live)]"
+                            idleClassName="shadow-none"
                           >
                             <ProfileAvatar
                               username={name}
                               avatarURL={profiles[identity]?.avatarURL}
-                              className="h-6 w-6 rounded-md text-[10px]"
+                              className="h-6 w-6 rounded-[8px] text-[10px]"
                             />
                           </SpeakingRing>
                           <span className="truncate">{displayName}</span>
@@ -591,13 +583,13 @@ export const RoomSidebar = memo(function RoomSidebar({
       </nav>
 
       {currentVoiceRoom && showCallPanel && (
-        <div className="border-t border-sidebar-border px-2 py-2">
+        <div className="mx-2 mb-2 rounded-[16px] bg-panel px-3 py-2.5 shadow-card">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-primary">
+              <p className="truncate text-xs font-medium text-live">
                 {voiceStatus === "connected" ? "Voz conectada" : "Conectando…"}
               </p>
-              <p className="truncate text-xs text-muted-foreground">{currentVoiceRoom.name}</p>
+              <p className="truncate text-xs text-ink2">{currentVoiceRoom.name}</p>
             </div>
             <div className="flex shrink-0 items-center">
               <TooltipProvider>
@@ -675,19 +667,19 @@ export const RoomSidebar = memo(function RoomSidebar({
         </div>
       )}
 
-      <div className="border-t border-sidebar-border p-3">
+      <div className="bg-void/50 p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-3">
             <ProfileAvatar
               username={username ?? "você"}
               avatarURL={currentUserId ? profiles[currentUserId]?.avatarURL : undefined}
-              className="h-8 w-8 shrink-0 rounded-lg text-xs"
+              className="h-8 w-8 shrink-0 rounded-[10px] text-xs"
             />
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-medium text-sidebar-foreground">
+              <p className="truncate text-[15px] font-medium text-ink1">
                 {(currentUserId && profiles[currentUserId]?.displayName) || username || "você"}
               </p>
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-xs text-ink2">
                 <span className={`inline-block h-2 w-2 rounded-full ${statusColor[status]}`} />
                 {statusLabel[status]}
               </p>
@@ -696,7 +688,7 @@ export const RoomSidebar = memo(function RoomSidebar({
           <Button
             size="icon"
             variant="ghost"
-            className="h-11 w-11 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
+            className="h-11 w-11 rounded-[12px] text-ink3 transition-colors hover:bg-hover hover:text-ink1 md:h-8 md:w-8 [&_svg]:size-5 md:[&_svg]:size-4.5"
             onClick={onOpenSettings}
           >
             <Settings2 />

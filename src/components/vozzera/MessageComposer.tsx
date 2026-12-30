@@ -110,22 +110,20 @@ export const MessageComposer = memo(function MessageComposer({
   };
 
   return (
-    <div className="w-full bg-background px-2 pb-1.5 sm:px-4 sm:pb-2">
+    <div className="w-full bg-stage px-2 pb-1.5 sm:px-4 sm:pb-2">
       {replyingTo && (
-        <div className="mb-1 flex min-w-0 items-center gap-2 border-l-2 border-primary/60 bg-muted/40 px-2 py-1">
-          <Reply className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <div className="mb-1.5 flex min-w-0 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5 shadow-sheen">
+          <Reply className="h-3.5 w-3.5 shrink-0 text-amber" />
           <div className="min-w-0 flex-1 text-xs">
-            <p className="truncate font-medium text-foreground">
-              Respondendo a @{replyingTo.username}
-            </p>
-            <p className="truncate text-muted-foreground">{replyPreviewText(replyingTo.content)}</p>
+            <p className="truncate font-medium text-ink1">Respondendo a @{replyingTo.username}</p>
+            <p className="truncate text-ink2">{replyPreviewText(replyingTo.content)}</p>
           </div>
           {canCancelReply && (
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-11 w-11 shrink-0 text-muted-foreground md:h-8 md:w-8"
+              className="h-11 w-11 shrink-0 text-ink2 hover:text-ink1 md:h-8 md:w-8"
               onClick={onCancelReply}
             >
               <X className="h-4 w-4" />
@@ -134,16 +132,14 @@ export const MessageComposer = memo(function MessageComposer({
           )}
         </div>
       )}
-      {pendingIds && (
-        <output className="mb-2 block text-xs text-muted-foreground">Enviando mensagem…</output>
-      )}
-      {sendError && <output className="mb-2 block text-xs text-destructive">{sendError}</output>}
+      {pendingIds && <output className="mb-2 block text-xs text-ink2">Enviando mensagem…</output>}
+      {sendError && <output className="mb-2 block text-xs text-danger">{sendError}</output>}
       {uploads.length > 0 && (
         <div className="mb-2 flex gap-2 overflow-x-auto" aria-label="Imagens anexadas">
           {uploads.map((item) => (
             <div
               key={item.key}
-              className="flex min-w-36 items-center gap-2 rounded-md border border-border bg-card p-2 text-xs"
+              className="flex min-w-36 items-center gap-2 rounded-[14px] bg-panel p-2 text-xs shadow-sheen"
             >
               {item.attachment && (
                 <img
@@ -173,7 +169,7 @@ export const MessageComposer = memo(function MessageComposer({
           ))}
         </div>
       )}
-      <div className="flex min-h-11 min-w-0 items-end gap-1 rounded-xl border border-input bg-card p-1.5 transition-colors focus-within:border-ring motion-reduce:transition-none">
+      <div className="flex min-h-11 min-w-0 items-end gap-1 rounded-[18px] bg-panel p-1.5 shadow-card transition-colors focus-within:bg-raised motion-reduce:transition-none">
         <input
           ref={fileRef}
           type="file"
@@ -288,7 +284,7 @@ export const MessageComposer = memo(function MessageComposer({
             "Enter envia, Shift+Enter quebra linha"}
         </span>
         {shouldShowCharCounter(trimmed.length, MAX_MESSAGE_LENGTH) && (
-          <span className="tabular-nums">
+          <span className="font-mono tabular-nums text-ink3">
             {trimmed.length}/{MAX_MESSAGE_LENGTH}
           </span>
         )}
