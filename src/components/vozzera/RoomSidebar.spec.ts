@@ -216,3 +216,27 @@ describe("RoomSidebar call row menu", () => {
     expect(screen.getByRole("button", { name: "Ver perfil de bia" })).toBeTruthy();
   });
 });
+
+describe("RoomSidebar direct messages", () => {
+  it("renders DM row with unread badge and invokes onSelectDM", () => {
+    const onSelectDM = vi.fn();
+    const dm = {
+      id: "dm-1",
+      peer: { user_id: "u2", username: "carol", display_name: "Carol Dias", avatar_url: "" },
+      last_message: null,
+      last_message_at: null,
+      created_at: "2026-12-01T10:00:00Z",
+    };
+
+    renderSidebar({
+      dms: [dm],
+      unread: { "dm:dm-1": 3 },
+      onSelectDM,
+    });
+
+    expect(screen.getByText("Mensagens diretas")).toBeTruthy();
+    expect(screen.getByText("3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Carol Dias/ }));
+    expect(onSelectDM).toHaveBeenCalledWith(dm);
+  });
+});

@@ -307,6 +307,19 @@ Payload de notificação push enviado ao Service Worker:
 }
 ```
 
+### Mensagens diretas (DMs 1:1)
+
+- `POST /api/dms`: `{ "peer_user_id": "uuid" }` → `200` `DMConversation` (`{ id, peer, last_message, last_message_at, created_at }`).
+- `GET /api/dms`: → `200` `DMConversation[]`.
+- `GET /api/dms/{id}/messages?limit=50[&before=<cursor>]`: → `200` `HistoryMessage[]` (inclui `reactions` e `attachments`) + header opcional `X-Next-Before`.
+- `PATCH /api/dms/{id}/messages/{content_id}`: `{ "content": "string" }` → `200` `{ id, conversation_id, content, updated_at }`.
+- `DELETE /api/dms/{id}/messages/{content_id}`: → `200` `{ id, conversation_id, user_id, content, created_at }`.
+- `POST|DELETE /api/dms/{id}/messages/{content_id}/reactions`: `{ "emoji": "string" }` → `200` `{ emoji, count, user_ids }`.
+
+Eventos WebSocket de DM (entregues no tópico `user:<user_id>`):
+- Inbound (front → server): `dm.message` (`{ conversation_id, content, reply_to_message_id?, attachment_ids? }`), `dm.typing.start`, `dm.typing.stop` (`{ conversation_id }`).
+- Outbound (server → front): `dm.message.created`, `dm.message.updated`, `dm.message.deleted`, `dm.reaction_added`, `dm.reaction_removed`, `dm.typing.start`, `dm.typing.stop`.
+
 ## WebSocket
 
 Endpoint autenticado `GET /api/ws`, na mesma base da API (http→ws, https→wss).

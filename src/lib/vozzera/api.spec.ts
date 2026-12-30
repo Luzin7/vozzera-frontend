@@ -5,13 +5,17 @@ import {
   advanceSessionEpoch,
   api,
   ApiError,
+  createOrGetDM,
   createRoom,
+  deleteDMMessage,
   deletePushSubscription,
   deleteRoom,
   getCurrentUser,
   getPushConfig,
   isDisplayNameTaken,
   isUnauthorized,
+  listDMMessages,
+  listDMs,
   listMessages,
   listRooms,
   login,
@@ -23,6 +27,7 @@ import {
   resetPassword,
   savePushSubscription,
   setUnauthorizedHandler,
+  updateDMMessage,
   updateEmail,
   updateRoom,
   uploadAvatar,
@@ -708,6 +713,102 @@ describe("message reactions api", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ emoji: "🔥" }),
       }),
+    );
+  });
+});
+
+describe("dm API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens or creates a DM conversation via POST /api/dms", async () => {
+    const conv = {
+      id: "dm-1",
+      peer: { user_id: "u2", username: "carol", display_name: "Carol", avatar_url: "" },
+      last_message: null,
+      last_message_at: null,
+      created_at: "2026-12-01T12:00:00Z",
+    };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(conv), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(createOrGetDM("u2")).resolves.toEqual(conv);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/dms"),
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ peer_user_id: "u2" }),
+      }),
+    );
+  });
+
+  it("lists DM conversations and paginated messages", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: "m1" }]), {
+          status: 200,
+          headers: { "X-Next-Before": "cur==" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listDMs()).resolves.toEqual([]);
+    await expect(listDMMessages("dm-1", 50, "a+b")).resolves.toEqual({
+      messages: [{ id: "m1" }],
+      nextBefore: "cur==",
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining("/api/dms/dm-1/messages?limit=50&before=a%2Bb"),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it("updates and deletes a DM message", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: "m1",
+            conversation_id: "dm-1",
+            content: "novo",
+            updated_at: "2026-12-01T12:01:00Z",
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: "m1",
+            conversation_id: "dm-1",
+            user_id: "u1",
+            content: "novo",
+            created_at: "2026-12-01T12:00:00Z",
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await updateDMMessage("dm-1", "m1", "novo");
+    await deleteDMMessage("dm-1", "m1");
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("/api/dms/dm-1/messages/m1"),
+      expect.objectContaining({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: "novo" }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("/api/dms/dm-1/messages/m1"),
+      expect.objectContaining({ method: "DELETE" }),
     );
   });
 });

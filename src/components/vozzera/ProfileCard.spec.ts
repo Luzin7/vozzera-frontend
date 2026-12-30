@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProfileCard } from "@/components/vozzera/ProfileCard";
 
@@ -73,5 +73,18 @@ describe("ProfileCard", () => {
 
     expect(view.container.querySelector("img")).toBeNull();
     expect(screen.getByText("CA")).toBeTruthy();
+  });
+
+  it("shows Enviar mensagem when allowed and hides it otherwise", () => {
+    const onSendMessage = vi.fn();
+    const { rerender } = render(
+      createElement(ProfileCard, { username: "carol", canMessage: true, onSendMessage }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Enviar mensagem" }));
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
+
+    rerender(createElement(ProfileCard, { username: "carol", canMessage: false, onSendMessage }));
+    expect(screen.queryByRole("button", { name: "Enviar mensagem" })).toBeNull();
   });
 });

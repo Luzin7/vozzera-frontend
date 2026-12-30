@@ -58,10 +58,42 @@ export function awayFrame(command: AwayCommand): InboundEvent {
   };
 }
 
+export function dmMessageFrame(
+  conversationId: string,
+  content: string,
+  replyToMessageId?: string,
+  attachmentIds?: string[],
+): InboundEvent {
+  const data: InboundEvent["data"] = { conversation_id: conversationId, content };
+  if (replyToMessageId) data.reply_to_message_id = replyToMessageId;
+  if (attachmentIds?.length) data.attachment_ids = attachmentIds;
+
+  return {
+    v: 1,
+    type: "dm.message",
+    topic: `dm:${conversationId}`,
+    ts: new Date().toISOString(),
+    data,
+  };
+}
+
+export function dmTypingFrame(conversationId: string, action: "start" | "stop"): InboundEvent {
+  return {
+    v: 1,
+    type: action === "start" ? "dm.typing.start" : "dm.typing.stop",
+    topic: `dm:${conversationId}`,
+    ts: new Date().toISOString(),
+    data: { conversation_id: conversationId },
+  };
+}
+
 const uuid = z.string().uuid();
 const roomTopic = z
   .string()
   .regex(/^room:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const userTopic = z
+  .string()
+  .regex(/^user:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 const timestamp = z.string().datetime({ offset: true });
 
 const knownOutboundTypes = new Set<string>();
@@ -362,6 +394,136 @@ const presenceSnapshotFrame = envelope(
   })),
 }));
 
+const dmReactionSummary = z.object({
+  emoji: z.string(),
+  count: z.number(),
+  user_ids: z.array(uuid).default([]),
+});
+
+const dmMessageCreatedData = z.object({
+  id: uuid,
+  conversation_id: uuid,
+  user_id: uuid,
+  username: z.string(),
+  display_name: z.string().optional(),
+  avatar_url: z.string().optional(),
+  content: z.string(),
+  created_at: timestamp,
+  reply_to: replyPreview.nullable().default(null),
+  reactions: z.array(dmReactionSummary).nullable().optional(),
+  attachments: z
+    .array(
+      z.object({
+        id: uuid,
+        content_type: z.string(),
+        size_bytes: z.number(),
+        url: z.string().url(),
+        url_expires_at: timestamp,
+      }),
+    )
+    .nullable()
+    .optional(),
+});
+
+const dmMessageUpdatedData = z.object({
+  content_id: uuid,
+  conversation_id: uuid,
+  user_id: uuid,
+  content: z.string(),
+});
+
+const dmMessageDeletedData = z.object({
+  content_id: uuid,
+  conversation_id: uuid,
+  user_id: uuid,
+});
+
+const dmReactionData = z.object({
+  conversation_id: uuid,
+  message_id: uuid,
+  emoji: z.string(),
+  user_id: uuid,
+  username: z.string(),
+  count: z.number(),
+});
+
+const dmTypingData = z.object({
+  conversation_id: uuid,
+  user_id: uuid,
+  username: z.string(),
+});
+
+const dmMessageCreatedFrame = envelope(
+  "dm.message.created",
+  userTopic,
+  dmMessageCreatedData,
+).transform((frame): OutboundEvent => ({
+  type: "dm.message.created",
+  id: frame.data.id,
+  conversation_id: frame.data.conversation_id,
+  user_id: frame.data.user_id,
+  username: frame.data.username,
+  display_name: frame.data.display_name,
+  avatar_url: frame.data.avatar_url,
+  content: frame.data.content,
+  created_at: frame.data.created_at,
+  reply_to: frame.data.reply_to,
+  reactions: frame.data.reactions ?? [],
+  attachments: frame.data.attachments ?? [],
+}));
+
+const dmMessageUpdatedFrame = envelope(
+  "dm.message.updated",
+  userTopic,
+  dmMessageUpdatedData,
+).transform((frame): OutboundEvent => ({
+  type: "dm.message.updated",
+  id: frame.data.content_id,
+  conversation_id: frame.data.conversation_id,
+  user_id: frame.data.user_id,
+  content: frame.data.content,
+  updated_at: frame.ts,
+}));
+
+const dmMessageDeletedFrame = envelope(
+  "dm.message.deleted",
+  userTopic,
+  dmMessageDeletedData,
+).transform((frame): OutboundEvent => ({
+  type: "dm.message.deleted",
+  id: frame.data.content_id,
+  conversation_id: frame.data.conversation_id,
+  user_id: frame.data.user_id,
+}));
+
+const dmReactionFrame = z
+  .union([
+    envelope("dm.reaction_added", userTopic, dmReactionData),
+    envelope("dm.reaction_removed", userTopic, dmReactionData),
+  ])
+  .transform((frame): OutboundEvent => ({
+    type: frame.type,
+    conversation_id: frame.data.conversation_id,
+    message_id: frame.data.message_id,
+    emoji: frame.data.emoji,
+    user_id: frame.data.user_id,
+    username: frame.data.username,
+    count: frame.data.count,
+  }));
+
+const dmTypingFrameSchema = z
+  .union([
+    envelope("dm.typing.start", userTopic, dmTypingData),
+    envelope("dm.typing.stop", userTopic, dmTypingData),
+  ])
+  .transform((frame): OutboundEvent => ({
+    type: "dm.typing",
+    action: frame.type === "dm.typing.start" ? "start" : "stop",
+    conversation_id: frame.data.conversation_id,
+    user_id: frame.data.user_id,
+    username: frame.data.username,
+  }));
+
 export const outboundFrameSchema = z.union([
   roomChangedFrame,
   roomDeletedFrame,
@@ -370,6 +532,11 @@ export const outboundFrameSchema = z.union([
   messageDeletedFrame,
   reactionFrame,
   typingFrame,
+  dmMessageCreatedFrame,
+  dmMessageUpdatedFrame,
+  dmMessageDeletedFrame,
+  dmReactionFrame,
+  dmTypingFrameSchema,
   presenceFrame,
   profileUpdatedFrame,
   userOnlineFrame,
