@@ -160,7 +160,7 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
                     onClick={() => changeMode(m)}
                     className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
                       mode === m
-                        ? "bg-raised font-medium text-amber shadow-sheen"
+                        ? "bg-raised font-medium text-brand shadow-sheen"
                         : "text-ink2 hover:text-ink1"
                     }`}
                   >

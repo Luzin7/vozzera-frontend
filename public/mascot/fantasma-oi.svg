@@ -1,68 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Fantasminha · Oi"><title>Fantasminha · Oi</title><defs>
     <clipPath id="oi-clip"><path d="M62 126 C62 84 86 67 120 67 C154 67 178 84 178 126 V176 C178 189 167 194 158 186 L146 175 C140 169 132 169 126 175 L120 181 L114 175 C108 169 100 169 94 175 L82 186 C73 194 62 189 62 176 Z"/></clipPath>
     <radialGradient id="oi-shell" cx="38%" cy="22%" r="78%">
-      <stop offset="0%" stop-color="#FCF9F4"/>
-      <stop offset="42%" stop-color="#F2ECE3"/>
-      <stop offset="78%" stop-color="#DDD2C4"/>
-      <stop offset="100%" stop-color="#C4B6A4"/>
+      <stop offset="0%" stop-color="#f4f8fc"/>
+      <stop offset="42%" stop-color="#e3eaf2"/>
+      <stop offset="78%" stop-color="#c2cfdd"/>
+      <stop offset="100%" stop-color="#aebcc9"/>
     </radialGradient>
     <linearGradient id="oi-bottom" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6F5E4B" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#5B4B39" stop-opacity="0.22"/>
+      <stop offset="0%" stop-color="#4e5a6b" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#3d4858" stop-opacity="0.22"/>
     </linearGradient>
     <linearGradient id="oi-side-shade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#5E4F3E" stop-opacity="0.08"/>
-      <stop offset="22%" stop-color="#FFFFFF" stop-opacity="0.08"/>
-      <stop offset="72%" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#4A3D30" stop-opacity="0.16"/>
+      <stop offset="0%" stop-color="#404b5b" stop-opacity="0.08"/>
+      <stop offset="22%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="72%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#2f3946" stop-opacity="0.16"/>
     </linearGradient>
     <radialGradient id="oi-glaze" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.56"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="oi-spill" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F59E2B" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#F59E2B" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#6cc4f0" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#6cc4f0" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="oi-ground" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#0B0A09" stop-opacity="0.34"/>
-      <stop offset="65%" stop-color="#0B0A09" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#0B0A09" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#07090c" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#07090c" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#07090c" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="oi-crest" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#352F29"/>
-      <stop offset="52%" stop-color="#1A1613"/>
-      <stop offset="100%" stop-color="#0F0C0A"/>
+      <stop offset="0%" stop-color="#242c38"/>
+      <stop offset="52%" stop-color="#12171d"/>
+      <stop offset="100%" stop-color="#0a0d11"/>
     </linearGradient>
     <linearGradient id="oi-eye" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2B241F"/>
-      <stop offset="100%" stop-color="#130F0C"/>
+      <stop offset="0%" stop-color="#1d242e"/>
+      <stop offset="100%" stop-color="#0a0d11"/>
     </linearGradient>
-    <radialGradient id="oi-blush-amber" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F59E2B" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#F59E2B" stop-opacity="0"/>
+    <radialGradient id="oi-blush-brand" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6cc4f0" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#6cc4f0" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="oi-blush-live" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#4EC98A" stop-opacity="0.38"/>
-      <stop offset="100%" stop-color="#4EC98A" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#4ec98a" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#4ec98a" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="oi-tongue" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#F2726D"/>
-      <stop offset="100%" stop-color="#D44440"/>
+      <stop offset="0%" stop-color="#f2726d"/>
+      <stop offset="100%" stop-color="#d44440"/>
     </linearGradient>
     <radialGradient id="oi-ridge" cx="50%" cy="35%" r="65%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="oi-valley" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#5B4B39" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#4D3F30" stop-opacity="0.18"/>
+      <stop offset="0%" stop-color="#3d4858" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#2f3946" stop-opacity="0.18"/>
     </linearGradient>
     <filter id="oi-soft-shadow" x="-18%" y="-18%" width="136%" height="142%">
-      <feDropShadow dx="0" dy="7" stdDeviation="6.5" flood-color="#120E0B" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="7" stdDeviation="6.5" flood-color="#0a0d11" flood-opacity="0.22"/>
     </filter>
     <filter id="oi-crest-shadow" x="-24%" y="-40%" width="148%" height="200%">
-      <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#120E0B" flood-opacity="0.34"/>
+      <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#0a0d11" flood-opacity="0.34"/>
     </filter>
   </defs>
         <ellipse cx="120" cy="204" rx="46" ry="7.5" fill="url(#oi-ground)"/>
@@ -70,8 +70,8 @@
           
   <g filter="url(#oi-crest-shadow)">
     <rect x="79" y="39" width="82" height="22" rx="11" fill="url(#oi-crest)"/>
-    <rect x="87" y="40.5" width="66" height="2" rx="1" fill="#FFFFFF" opacity="0.14"/>
-    <circle cx="97" cy="50" r="4.3" fill="#F59E2B"/><rect x="108" y="45" width="24" height="10" rx="5" fill="#F59E2B"/><circle cx="143" cy="50" r="4.3" fill="#F59E2B"/>
+    <rect x="87" y="40.5" width="66" height="2" rx="1" fill="#ffffff" opacity="0.14"/>
+    <circle cx="97" cy="50" r="4.3" fill="#6cc4f0"/><rect x="108" y="45" width="24" height="10" rx="5" fill="#6cc4f0"/><circle cx="143" cy="50" r="4.3" fill="#6cc4f0"/>
   </g>
           
   <g filter="url(#oi-soft-shadow)">
@@ -89,12 +89,12 @@
     <ellipse cx="120" cy="70" rx="34" ry="9" fill="url(#oi-spill)"/>
   </g>
           <rect x="89" y="109" width="15.5" height="25" rx="7.75" fill="url(#oi-eye)"/>
-   <circle cx="99.075" cy="116.5" r="2.7" fill="#FAF6F0" opacity="0.92"/>
-   <circle cx="94.89" cy="128.5" r="1.4" fill="#FAF6F0" opacity="0.18"/>
+   <circle cx="99.075" cy="116.5" r="2.7" fill="#eef3f9" opacity="0.92"/>
+   <circle cx="94.89" cy="128.5" r="1.4" fill="#eef3f9" opacity="0.18"/>
           <rect x="135.5" y="109" width="15.5" height="25" rx="7.75" fill="url(#oi-eye)"/>
-   <circle cx="145.575" cy="116.5" r="2.7" fill="#FAF6F0" opacity="0.92"/>
-   <circle cx="141.39" cy="128.5" r="1.4" fill="#FAF6F0" opacity="0.18"/>
-          <ellipse cx="81" cy="138" rx="11" ry="6.5" fill="url(#oi-blush-amber)"/>
-          <ellipse cx="159" cy="138" rx="11" ry="6.5" fill="url(#oi-blush-amber)"/>
-          <path d="M109 144 C114.5 151.5 125.5 151.5 131 144" fill="none" stroke="#241E1A" stroke-width="4" stroke-linecap="round"/>
+   <circle cx="145.575" cy="116.5" r="2.7" fill="#eef3f9" opacity="0.92"/>
+   <circle cx="141.39" cy="128.5" r="1.4" fill="#eef3f9" opacity="0.18"/>
+          <ellipse cx="81" cy="138" rx="11" ry="6.5" fill="url(#oi-blush-brand)"/>
+          <ellipse cx="159" cy="138" rx="11" ry="6.5" fill="url(#oi-blush-brand)"/>
+          <path d="M109 144 C114.5 151.5 125.5 151.5 131 144" fill="none" stroke="#181e26" stroke-width="4" stroke-linecap="round"/>
         </g></svg>

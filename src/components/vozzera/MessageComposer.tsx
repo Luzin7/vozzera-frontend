@@ -113,7 +113,7 @@ export const MessageComposer = memo(function MessageComposer({
     <div className="w-full bg-stage px-2 pb-1.5 sm:px-4 sm:pb-2">
       {replyingTo && (
         <div className="mb-1.5 flex min-w-0 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5 shadow-sheen">
-          <Reply className="h-3.5 w-3.5 shrink-0 text-amber" />
+          <Reply className="h-3.5 w-3.5 shrink-0 text-brand" />
           <div className="min-w-0 flex-1 text-xs">
             <p className="truncate font-medium text-ink1">Respondendo a @{replyingTo.username}</p>
             <p className="truncate text-ink2">

@@ -377,7 +377,7 @@ export const RoomSidebar = memo(function RoomSidebar({
                     </span>
                   )}
                   {unread[room.id] ? (
-                    <span className="ml-auto rounded-full bg-amber px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-amber-ink">
+                    <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-brand-ink">
                       {unread[room.id]}
                     </span>
                   ) : null}
@@ -445,7 +445,7 @@ export const RoomSidebar = memo(function RoomSidebar({
                           />
                         )}
                         {unread[room.id] ? (
-                          <span className="rounded-full bg-amber px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-amber-ink">
+                          <span className="rounded-full bg-brand px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-brand-ink">
                             {unread[room.id]}
                           </span>
                         ) : null}

@@ -1,5 +1,5 @@
 export const APP_BADGE_STORAGE_KEY = "vozzera:app-badge-enabled";
-export const APP_THEME_COLOR = "#121417";
+export const APP_THEME_COLOR = "#12171d";
 
 export type PreferenceStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

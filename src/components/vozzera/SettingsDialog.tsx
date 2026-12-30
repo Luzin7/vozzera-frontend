@@ -1,6 +1,6 @@
 import { CameraPrivacyNotice } from "@/components/vozzera/CameraPrivacyNotice";
 import { Label } from "@/components/ui/label";
-import { AppWindow, ContactRound, LogOut, Mic2, Sparkles, User, X } from "lucide-react";
+import { AppWindow, ContactRound, LogOut, Mic2, Palette, Sparkles, User, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,12 @@ import { appSettingsAvailable } from "@/lib/vozzera/pwa";
 import type { InstallOption } from "@/lib/vozzera/pwa";
 import type { MicDevice } from "@/lib/vozzera/voice";
 import { AppSettings } from "./AppSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { ChangelogSettings } from "./ChangelogSettings";
 import { EmailChangeForm } from "./EmailChangeForm";
 import { MicSettings } from "./MicSettings";
 
-export type Section = "microphone" | "app" | "whats-new" | "account" | "profile";
+export type Section = "microphone" | "app" | "appearance" | "whats-new" | "account" | "profile";
 
 type Props = {
   cameraOn?: boolean;
@@ -90,6 +91,13 @@ const sections: SectionEntry[] = [
     icon: Mic2,
     title: "Microfone e voz",
     description: "Ajustes de microfone e áudio da chamada",
+  },
+  {
+    id: "appearance",
+    label: "Aparência",
+    icon: Palette,
+    title: "Aparência",
+    description: "Escolha o tema da interface",
   },
   {
     id: "app",
@@ -175,7 +183,7 @@ export function SettingsDialog({
                 onClick={() => setSelectedSection(id)}
                 className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[12px] px-2 py-1.5 text-sm transition-colors ${
                   section === id
-                    ? "bg-raised font-medium text-amber shadow-sheen"
+                    ? "bg-raised font-medium text-brand shadow-sheen"
                     : "text-ink2 hover:bg-hover hover:text-ink1"
                 }`}
               >
@@ -224,6 +232,11 @@ export function SettingsDialog({
                 </div>
                 <Switch id="sound-toggle" checked={soundEnabled} onCheckedChange={onToggleSound} />
               </div>
+            </div>
+          )}
+          {section === "appearance" && (
+            <div className={SECTION_BODY}>
+              <AppearanceSettings />
             </div>
           )}
           {section === "app" && (

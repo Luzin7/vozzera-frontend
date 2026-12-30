@@ -1,68 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Fantasminha · Falando"><title>Fantasminha · Falando</title><defs>
     <clipPath id="falando-clip"><path d="M62 126 C62 84 86 67 120 67 C154 67 178 84 178 126 V176 C178 189 167 194 158 186 L146 175 C140 169 132 169 126 175 L120 181 L114 175 C108 169 100 169 94 175 L82 186 C73 194 62 189 62 176 Z"/></clipPath>
     <radialGradient id="falando-shell" cx="38%" cy="22%" r="78%">
-      <stop offset="0%" stop-color="#FCF9F4"/>
-      <stop offset="42%" stop-color="#F2ECE3"/>
-      <stop offset="78%" stop-color="#DDD2C4"/>
-      <stop offset="100%" stop-color="#C4B6A4"/>
+      <stop offset="0%" stop-color="#f4f8fc"/>
+      <stop offset="42%" stop-color="#e3eaf2"/>
+      <stop offset="78%" stop-color="#c2cfdd"/>
+      <stop offset="100%" stop-color="#aebcc9"/>
     </radialGradient>
     <linearGradient id="falando-bottom" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6F5E4B" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#5B4B39" stop-opacity="0.22"/>
+      <stop offset="0%" stop-color="#4e5a6b" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#3d4858" stop-opacity="0.22"/>
     </linearGradient>
     <linearGradient id="falando-side-shade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#5E4F3E" stop-opacity="0.08"/>
-      <stop offset="22%" stop-color="#FFFFFF" stop-opacity="0.08"/>
-      <stop offset="72%" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#4A3D30" stop-opacity="0.16"/>
+      <stop offset="0%" stop-color="#404b5b" stop-opacity="0.08"/>
+      <stop offset="22%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="72%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#2f3946" stop-opacity="0.16"/>
     </linearGradient>
     <radialGradient id="falando-glaze" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.56"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="falando-spill" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#4EC98A" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#4EC98A" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#4ec98a" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#4ec98a" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="falando-ground" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#0B0A09" stop-opacity="0.34"/>
-      <stop offset="65%" stop-color="#0B0A09" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#0B0A09" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#07090c" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#07090c" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#07090c" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="falando-crest" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#352F29"/>
-      <stop offset="52%" stop-color="#1A1613"/>
-      <stop offset="100%" stop-color="#0F0C0A"/>
+      <stop offset="0%" stop-color="#242c38"/>
+      <stop offset="52%" stop-color="#12171d"/>
+      <stop offset="100%" stop-color="#0a0d11"/>
     </linearGradient>
     <linearGradient id="falando-eye" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2B241F"/>
-      <stop offset="100%" stop-color="#130F0C"/>
+      <stop offset="0%" stop-color="#1d242e"/>
+      <stop offset="100%" stop-color="#0a0d11"/>
     </linearGradient>
-    <radialGradient id="falando-blush-amber" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F59E2B" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#F59E2B" stop-opacity="0"/>
+    <radialGradient id="falando-blush-brand" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6cc4f0" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#6cc4f0" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="falando-blush-live" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#4EC98A" stop-opacity="0.38"/>
-      <stop offset="100%" stop-color="#4EC98A" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#4ec98a" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#4ec98a" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="falando-tongue" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#F2726D"/>
-      <stop offset="100%" stop-color="#D44440"/>
+      <stop offset="0%" stop-color="#f2726d"/>
+      <stop offset="100%" stop-color="#d44440"/>
     </linearGradient>
     <radialGradient id="falando-ridge" cx="50%" cy="35%" r="65%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="falando-valley" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#5B4B39" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#4D3F30" stop-opacity="0.18"/>
+      <stop offset="0%" stop-color="#3d4858" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#2f3946" stop-opacity="0.18"/>
     </linearGradient>
     <filter id="falando-soft-shadow" x="-18%" y="-18%" width="136%" height="142%">
-      <feDropShadow dx="0" dy="7" stdDeviation="6.5" flood-color="#120E0B" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="7" stdDeviation="6.5" flood-color="#0a0d11" flood-opacity="0.22"/>
     </filter>
     <filter id="falando-crest-shadow" x="-24%" y="-40%" width="148%" height="200%">
-      <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#120E0B" flood-opacity="0.34"/>
+      <feDropShadow dx="0" dy="3.5" stdDeviation="3" flood-color="#0a0d11" flood-opacity="0.34"/>
     </filter>
   </defs>
         <ellipse cx="120" cy="204" rx="48" ry="7.5" fill="url(#falando-ground)"/>
@@ -70,14 +70,14 @@
           
   <g filter="url(#falando-crest-shadow)">
     <rect x="71" y="37" width="98" height="25" rx="12.5" fill="url(#falando-crest)"/>
-    <rect x="79" y="38.5" width="82" height="2" rx="1" fill="#FFFFFF" opacity="0.14"/>
-    <rect x="84" y="46" width="5.5" height="8" rx="2.75" fill="#4EC98A"/>
-            <rect x="95" y="42" width="5.5" height="16" rx="2.75" fill="#4EC98A"/>
-            <rect x="106" y="44" width="5.5" height="12" rx="2.75" fill="#4EC98A"/>
-            <rect x="117.25" y="41" width="5.5" height="18" rx="2.75" fill="#4EC98A"/>
-            <rect x="128.5" y="45" width="5.5" height="10" rx="2.75" fill="#4EC98A"/>
-            <rect x="139.5" y="42" width="5.5" height="16" rx="2.75" fill="#4EC98A"/>
-            <rect x="150.5" y="46" width="5.5" height="8" rx="2.75" fill="#4EC98A"/>
+    <rect x="79" y="38.5" width="82" height="2" rx="1" fill="#ffffff" opacity="0.14"/>
+    <rect x="84" y="46" width="5.5" height="8" rx="2.75" fill="#4ec98a"/>
+            <rect x="95" y="42" width="5.5" height="16" rx="2.75" fill="#4ec98a"/>
+            <rect x="106" y="44" width="5.5" height="12" rx="2.75" fill="#4ec98a"/>
+            <rect x="117.25" y="41" width="5.5" height="18" rx="2.75" fill="#4ec98a"/>
+            <rect x="128.5" y="45" width="5.5" height="10" rx="2.75" fill="#4ec98a"/>
+            <rect x="139.5" y="42" width="5.5" height="16" rx="2.75" fill="#4ec98a"/>
+            <rect x="150.5" y="46" width="5.5" height="8" rx="2.75" fill="#4ec98a"/>
   </g>
           
   <g filter="url(#falando-soft-shadow)">
@@ -94,17 +94,17 @@
     <ellipse cx="95" cy="89" rx="28" ry="12" transform="rotate(-24 95 89)" fill="url(#falando-glaze)"/>
     <ellipse cx="120" cy="70" rx="34" ry="9" fill="url(#falando-spill)"/>
   </g>
-          <path d="M85.5 123 Q95.5 109 105.5 123" fill="none" stroke="#241E1A" stroke-width="4.4" stroke-linecap="round"/>
-          <path d="M134.5 123 Q144.5 109 154.5 123" fill="none" stroke="#241E1A" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M85.5 123 Q95.5 109 105.5 123" fill="none" stroke="#181e26" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M134.5 123 Q144.5 109 154.5 123" fill="none" stroke="#181e26" stroke-width="4.4" stroke-linecap="round"/>
           <ellipse cx="81" cy="136" rx="11" ry="6.5" fill="url(#falando-blush-live)"/>
           <ellipse cx="159" cy="136" rx="11" ry="6.5" fill="url(#falando-blush-live)"/>
           <clipPath id="falando-mouth-clip"><path d="M103 136.5 H137 C137 154 129.5 160.5 120 160.5 C110.5 160.5 103 154 103 136.5 Z"/></clipPath>
-          <path d="M103 136.5 H137 C137 154 129.5 160.5 120 160.5 C110.5 160.5 103 154 103 136.5 Z" fill="#1F1A16"/>
+          <path d="M103 136.5 H137 C137 154 129.5 160.5 120 160.5 C110.5 160.5 103 154 103 136.5 Z" fill="#12171d"/>
           <g clip-path="url(#falando-mouth-clip)">
             <ellipse cx="120" cy="158" rx="11" ry="6.5" fill="url(#falando-tongue)"/>
           </g>
         </g>
-        <path d="M196 108 A28 28 0 0 1 196 142" fill="none" stroke="#4EC98A" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
-        <path d="M206 100 A40 40 0 0 1 206 150" fill="none" stroke="#4EC98A" stroke-width="2.6" stroke-linecap="round" opacity="0.38"/>
-        <path d="M44 108 A28 28 0 0 0 44 142" fill="none" stroke="#4EC98A" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
-        <path d="M34 100 A40 40 0 0 0 34 150" fill="none" stroke="#4EC98A" stroke-width="2.6" stroke-linecap="round" opacity="0.38"/></svg>
+        <path d="M196 108 A28 28 0 0 1 196 142" fill="none" stroke="#4ec98a" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+        <path d="M206 100 A40 40 0 0 1 206 150" fill="none" stroke="#4ec98a" stroke-width="2.6" stroke-linecap="round" opacity="0.38"/>
+        <path d="M44 108 A28 28 0 0 0 44 142" fill="none" stroke="#4ec98a" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+        <path d="M34 100 A40 40 0 0 0 34 150" fill="none" stroke="#4ec98a" stroke-width="2.6" stroke-linecap="round" opacity="0.38"/></svg>
