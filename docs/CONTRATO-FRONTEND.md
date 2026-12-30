@@ -222,7 +222,6 @@ O frontend solicita áudio estéreo ao LiveKit sem processamento de voz. A publi
 
 - `reactions` é sempre um array, nunca `null`; sem reações, `[]`.
 - A ordem dos emojis é a da primeira reação de cada um (`created_at`), não a ordem de chegada na resposta.
-- Nenhuma UI consome `reactions` ainda.
 
 ### `POST /api/rooms/{room_id}/messages/{message_id}/reactions`
 
@@ -249,7 +248,6 @@ O frontend solicita áudio estéreo ao LiveKit sem processamento de voz. A publi
 
 - Remove a reação do usuário autenticado. Idempotente: remover uma reação inexistente devolve `200` com o estado atual (`count` pode ser `0` e `user_ids` `[]`).
 - `400` para emoji vazio ou com mais de 10 runes; `404` se a mensagem não existe na sala.
-- Nenhuma UI consome estas rotas ainda.
 
 ### `GET /api/presence`
 
@@ -360,7 +358,13 @@ Eventos de mensagem:
 
 `message.created` também carrega `attachments` com ID, tipo, tamanho, URL e expiração; é uma lista vazia para mensagens sem imagens.
 
-`message.created` carrega `reactions` como um campo novo e aditivo: é sempre um array (nunca `null`), ordenado pelo `created_at` da primeira reação de cada emoji, e um cliente antigo que o ignore continua funcionando. Nenhuma UI consome `reactions` ainda.
+`message.created` carrega `reactions` como um campo novo e aditivo: é sempre um array (nunca `null`), ordenado pelo `created_at` da primeira reação de cada emoji, e um cliente antigo que o ignore continua funcionando.
+
+Eventos de reação:
+
+```jsonc
+{ "v": 1, "type": "reaction_added" | "reaction_removed", "topic": "room:<uuid>", "ts": "string", "data": { "message_id": "uuid", "emoji": "string", "user_id": "uuid", "username": "string", "count": 2 } }
+```
 
 Eventos de sala:
 

@@ -160,6 +160,16 @@ describe("RoomSidebar voice row", () => {
     expect(voiceRow().textContent).toContain("Conectando…");
     expect(callTime()).toBeNull();
   });
+
+  it("highlights the call chat action button and shows an unread badge", () => {
+    renderSidebar({ unread: { v1: 3 } });
+
+    const chatButton = screen.getByRole("button", {
+      name: "Chat da chamada resenha (3 não lidas)",
+    });
+    expect(chatButton.className).toContain("text-primary");
+    expect(within(chatButton).getByText("3")).toBeTruthy();
+  });
 });
 
 describe("RoomSidebar live profiles", () => {

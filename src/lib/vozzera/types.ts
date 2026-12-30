@@ -32,6 +32,12 @@ export type ReplyPreview = {
   content: string;
 };
 
+export type MessageReaction = {
+  emoji: string;
+  count: number;
+  user_ids: string[];
+};
+
 export type ChatAttachment = {
   id: string;
   content_type: string;
@@ -51,6 +57,7 @@ export type HistoryMessage = {
   avatar_url?: string;
   reply_to?: ReplyPreview | null;
   attachments?: ChatAttachment[];
+  reactions?: MessageReaction[];
 };
 
 export type LoginResponse = {
@@ -138,6 +145,17 @@ export type OutboundEvent =
       updated_at?: string;
       reply_to?: ReplyPreview | null;
       attachments?: ChatAttachment[];
+      reactions?: MessageReaction[];
+    }
+  | {
+      type: "reaction";
+      action: "added" | "removed";
+      room_id: string;
+      message_id: string;
+      emoji: string;
+      user_id: string;
+      username: string;
+      count: number;
     }
   | {
       type: "message";
@@ -260,6 +278,7 @@ export type ChatMessage = {
   updatedAt: string;
   replyTo: ReplyPreview | null;
   attachments?: ChatAttachment[];
+  reactions?: MessageReaction[];
 };
 
 export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => ({
@@ -274,6 +293,7 @@ export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => (
   updatedAt: m.updated_at ?? "",
   replyTo: m.reply_to ?? null,
   attachments: m.attachments ?? [],
+  reactions: m.reactions ?? [],
 });
 
 export const fromEvent = (
@@ -290,6 +310,7 @@ export const fromEvent = (
   updatedAt: e.updated_at ?? "",
   replyTo: e.reply_to ?? null,
   attachments: e.attachments ?? [],
+  reactions: e.reactions ?? [],
 });
 
 export const MAX_MESSAGE_LENGTH = 2000;

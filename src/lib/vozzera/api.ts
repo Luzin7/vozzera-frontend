@@ -4,6 +4,7 @@ import type {
   CurrentUser,
   HistoryMessage,
   LoginResponse,
+  MessageReaction,
   PresenceSnapshot,
   RegisterRequest,
   RegisterResponse,
@@ -244,6 +245,20 @@ export const updateMessage = (roomId: string, messageId: string, content: string
 export const deleteMessage = (roomId: string, messageId: string) =>
   api(`/api/rooms/${roomId}/messages/${messageId}`, {
     method: "DELETE",
+  });
+
+export const addReaction = (roomId: string, messageId: string, emoji: string) =>
+  api<MessageReaction>(`/api/rooms/${roomId}/messages/${messageId}/reactions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ emoji }),
+  });
+
+export const removeReaction = (roomId: string, messageId: string, emoji: string) =>
+  api<MessageReaction>(`/api/rooms/${roomId}/messages/${messageId}/reactions`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ emoji }),
   });
 
 export const getPresence = (signal: AbortSignal) =>

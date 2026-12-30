@@ -349,7 +349,7 @@ export function parseBlocks(input: string): Block[] {
   return blocks;
 }
 
-function inlinePlainText(nodes: Inline[]): string {
+export function inlinePlainText(nodes: Inline[]): string {
   return nodes.map(inlineNodePlainText).join("");
 }
 

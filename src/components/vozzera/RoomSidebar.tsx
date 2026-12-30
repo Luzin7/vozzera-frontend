@@ -105,10 +105,16 @@ const statusColor: Record<SocketStatus, string> = {
   closed: "bg-danger",
 };
 
+function unreadSuffix(count: number): string {
+  if (count <= 0) return "";
+  return count === 1 ? " (1 não lida)" : ` (${count} não lidas)`;
+}
+
 function RoomRowActions({
   room,
   connected,
   chatOpen,
+  unreadCount = 0,
   settingsOpen,
   canManageRooms,
   onOpenChat,
@@ -117,6 +123,7 @@ function RoomRowActions({
   room: Room;
   connected: boolean;
   chatOpen: boolean;
+  unreadCount?: number;
   settingsOpen: boolean;
   canManageRooms: boolean;
   onOpenChat?: () => void;
@@ -129,13 +136,24 @@ function RoomRowActions({
           size="icon"
           variant="ghost"
           className={cn(
-            "h-7 w-7 shrink-0 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground [&_svg]:size-4",
-            chatOpen && "text-primary hover:text-primary",
+            "relative h-7 w-7 shrink-0 text-muted-foreground/60 transition-colors hover:bg-foreground/15 hover:text-foreground [&_svg]:size-4",
+            (chatOpen || unreadCount > 0) && "text-primary hover:text-primary",
           )}
           onClick={onOpenChat}
         >
           <MessageSquare />
-          <span className="sr-only">Chat da chamada {room.name}</span>
+          {unreadCount > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-medium leading-none tabular-nums text-primary-foreground"
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+          <span className="sr-only">
+            Chat da chamada {room.name}
+            {unreadSuffix(unreadCount)}
+          </span>
         </Button>
       )}
       {canManageRooms && (
@@ -440,6 +458,7 @@ export const RoomSidebar = memo(function RoomSidebar({
                       room={room}
                       connected={isConnected}
                       chatOpen={voiceChatOpen && isSelected}
+                      unreadCount={unread[room.id] ?? 0}
                       settingsOpen={settingsRoomId === room.id}
                       canManageRooms={canManageRooms}
                       onOpenChat={() => onOpenVoiceChat(room)}

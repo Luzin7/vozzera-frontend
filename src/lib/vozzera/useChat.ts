@@ -3,7 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
+  addReaction as addReactionApi,
   advanceSessionEpoch,
+  ApiError,
   createRoom as createRoomApi,
   deleteMessage as deleteMessageApi,
   deleteRoom as deleteRoomApi,
@@ -14,6 +16,7 @@ import {
   listMessages,
   listRooms,
   logout as logoutApi,
+  removeReaction as removeReactionApi,
   setUnauthorizedHandler,
   updateEmail as updateEmailApi,
   updateRoom as updateRoomApi,
@@ -96,6 +99,14 @@ import {
 import type { HistoryStatuses, OlderHistories } from "@/lib/vozzera/chat-history";
 import { createDraftStore } from "@/lib/vozzera/message-display";
 import { canManageRooms, canModerateMessages, canSeeRoom } from "@/lib/vozzera/permissions";
+import {
+  applyReactionAdded,
+  applyReactionRemoved,
+  replaceReactionSummary,
+  restoreReactionEntry,
+  shouldAddReaction,
+  updateMessageReactions,
+} from "@/lib/vozzera/reactions";
 import { createOnlineProfileLoader } from "@/lib/vozzera/online-profile-loader";
 import { addUnknownPresenceUsers, resyncPresence } from "@/lib/vozzera/presence-resync";
 import { checkSessionAlive, isRequestCancelled, isSessionRejected } from "@/lib/vozzera/session";
@@ -172,6 +183,8 @@ export function useChat(options?: ChatOptions) {
   const hasOpenedBeforeRef = useRef(false);
   const deletedMessageIdsRef = useRef(new Set<string>());
   const liveEditsRef = useRef(createLiveEditTracker());
+  const pendingReactionsRef = useRef(new Set<string>());
+  const isVoiceChatClosedRef = useRef(false);
   const recentRoomIdsRef = useRef<string[]>([]);
   const profileJournalRef = useRef(createProfileJournal());
   const presenceResyncRef = useRef(0);
@@ -272,6 +285,8 @@ export function useChat(options?: ChatOptions) {
     hasOpenedBeforeRef.current = false;
     deletedMessageIdsRef.current = new Set();
     liveEditsRef.current.clear();
+    pendingReactionsRef.current.clear();
+    isVoiceChatClosedRef.current = false;
     recentRoomIdsRef.current = [];
     drafts.clearAll();
     setUnread({});
@@ -477,9 +492,13 @@ export function useChat(options?: ChatOptions) {
         setTypingUsers((prev) => removeTypingUser(prev, event.room_id, event.user_id));
 
         const room = roomsRef.current.find((r) => r.id === event.room_id);
+        const hidden = typeof document !== "undefined" && document.hidden;
+        const activeClosedVoiceRoom =
+          activeRoomRef.current?.has_voice === true && isVoiceChatClosedRef.current;
+        const isViewingRoom =
+          event.room_id === activeRoomRef.current?.id && !activeClosedVoiceRoom && !hidden;
         if (
-          (event.room_id !== activeRoomRef.current?.id ||
-            (typeof document !== "undefined" && document.hidden)) &&
+          !isViewingRoom &&
           shouldNotifyRoomMessage(room, voicePresenceRef.current, currentUserId)
         ) {
           setUnread((prev) => incrementUnread(prev, event.room_id));
@@ -615,6 +634,26 @@ export function useChat(options?: ChatOptions) {
 
       if (event.type === "presence.snapshot") {
         setOnlineUsers((prev) => replaceOnlineUsers(prev, event.online_users));
+        return;
+      }
+
+      if (event.type === "reaction") {
+        if (event.room_id === ZERO_UUID) return;
+        setMessages((prev) =>
+          updateMessageReactions(prev, event.room_id, event.message_id, (reactions) =>
+            event.action === "added"
+              ? applyReactionAdded(reactions, {
+                  emoji: event.emoji,
+                  userId: event.user_id,
+                  count: event.count,
+                })
+              : applyReactionRemoved(reactions, {
+                  emoji: event.emoji,
+                  userId: event.user_id,
+                  count: event.count,
+                }),
+          ),
+        );
         return;
       }
 
@@ -808,9 +847,20 @@ export function useChat(options?: ChatOptions) {
     [loadHistory],
   );
 
+  const setVoiceChatVisible = useCallback((visible: boolean) => {
+    isVoiceChatClosedRef.current = !visible;
+  }, []);
+
   const openRoom = useCallback(
     async (room: Room) => {
-      if (room.id === activeRoomRef.current?.id) return;
+      if (room.has_voice) isVoiceChatClosedRef.current = false;
+
+      if (room.id === activeRoomRef.current?.id) {
+        if (room.has_voice) {
+          setUnread((prev) => clearUnread(prev, room.id));
+        }
+        return;
+      }
 
       setTyping(false);
       setActiveRoom(room);
@@ -978,6 +1028,55 @@ export function useChat(options?: ChatOptions) {
     }
   }, []);
 
+  const toggleReaction = useCallback(
+    async (roomId: string, messageId: string, emoji: string) => {
+      if (!currentUserId) return;
+      const target = messagesRef.current[roomId]?.find((message) => message.id === messageId);
+      if (!target) return;
+
+      const key = `${roomId}:${messageId}:${emoji}`;
+      if (pendingReactionsRef.current.has(key)) return;
+      pendingReactionsRef.current.add(key);
+
+      const adding = shouldAddReaction(target.reactions, emoji, currentUserId);
+      const previousEntry = target.reactions?.find((reaction) => reaction.emoji === emoji);
+      setMessages((prev) =>
+        updateMessageReactions(prev, roomId, messageId, (reactions) =>
+          adding
+            ? applyReactionAdded(reactions, { emoji, userId: currentUserId })
+            : applyReactionRemoved(reactions, { emoji, userId: currentUserId }),
+        ),
+      );
+
+      try {
+        const summary = adding
+          ? await addReactionApi(roomId, messageId, emoji)
+          : await removeReactionApi(roomId, messageId, emoji);
+        setMessages((prev) =>
+          updateMessageReactions(prev, roomId, messageId, (reactions) =>
+            replaceReactionSummary(reactions, summary),
+          ),
+        );
+      } catch (err) {
+        setMessages((prev) =>
+          updateMessageReactions(prev, roomId, messageId, (reactions) =>
+            restoreReactionEntry(reactions, emoji, previousEntry),
+          ),
+        );
+        if (isUnauthorized(err)) {
+          setAuthed(false);
+          return;
+        }
+        const message =
+          err instanceof ApiError && err.message ? err.message : "Não consegui atualizar a reação.";
+        toast.error(message, { id: "reaction-update-failed" });
+      } finally {
+        pendingReactionsRef.current.delete(key);
+      }
+    },
+    [currentUserId],
+  );
+
   const authenticate = useCallback(
     (name: string) => {
       advanceSessionEpoch();
@@ -1130,10 +1229,12 @@ export function useChat(options?: ChatOptions) {
     sendVoiceLeave,
     socketStatus: status,
     openRoom,
+    setVoiceChatVisible,
     createRoom,
     updateRoom,
     deleteRoom,
     deleteMessage,
+    toggleReaction,
     logout,
     authenticate,
     dismissBanner,
