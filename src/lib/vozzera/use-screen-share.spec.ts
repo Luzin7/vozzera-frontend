@@ -16,15 +16,21 @@ function stubSupportedConstraints(restrictOwnAudio?: boolean) {
   });
 }
 
+type RoomFixtureOptions = {
+  audioRestrictOwnAudio?: boolean | undefined;
+  includeAudio?: boolean | undefined;
+  displaySurface?: string | undefined;
+};
+
+type ShareSetupOptions = RoomFixtureOptions & {
+  supportedRestrictOwnAudio?: boolean | undefined;
+};
+
 function makeRoom({
   audioRestrictOwnAudio,
   includeAudio = true,
   displaySurface = "monitor",
-}: {
-  audioRestrictOwnAudio?: boolean | undefined;
-  includeAudio?: boolean | undefined;
-  displaySurface?: string | undefined;
-}) {
+}: RoomFixtureOptions = {}) {
   const videoTrack = {
     mediaStreamTrack: {
       applyConstraints: vi.fn().mockResolvedValue(undefined),
@@ -64,43 +70,60 @@ function makeRoom({
   } as unknown as Room;
 }
 
+async function startScreenShare(
+  result: { current: ReturnType<typeof useScreenShare> },
+  room: Room,
+) {
+  await act(async () => {
+    await result.current.setScreenShare(room, true, "video");
+  });
+}
+
+async function renderStartedShare({
+  supportedRestrictOwnAudio = false,
+  ...roomOptions
+}: ShareSetupOptions = {}) {
+  stubSupportedConstraints(supportedRestrictOwnAudio);
+  const room = makeRoom(roomOptions);
+  const hook = renderHook(() => useScreenShare());
+  await startScreenShare(hook.result, room);
+  return { ...hook, room };
+}
+
+function unpublishTrack(
+  result: { current: ReturnType<typeof useScreenShare> },
+  source: Track.Source,
+) {
+  act(() => {
+    result.current.onLocalTrackUnpublished({ source } as LocalTrackPublication);
+  });
+}
+
 afterEach(() => {
   Reflect.deleteProperty(navigator, "mediaDevices");
 });
 
 describe("useScreenShare echo warning", () => {
   it("sets the echo warning when restrictOwnAudio is not applied on the captured audio track", async () => {
-    stubSupportedConstraints(true);
-    const room = makeRoom({ audioRestrictOwnAudio: false, displaySurface: "monitor" });
-    const { result } = renderHook(() => useScreenShare());
-
-    await act(async () => {
-      await result.current.setScreenShare(room, true, "video");
+    const { result } = await renderStartedShare({
+      supportedRestrictOwnAudio: true,
+      audioRestrictOwnAudio: false,
     });
 
     expect(result.current.echoWarning).toBe(SCREEN_SHARE_ECHO_ACTIVE_WARNING);
   });
 
   it("clears the echo warning when restrictOwnAudio is applied", async () => {
-    stubSupportedConstraints(true);
-    const room = makeRoom({ audioRestrictOwnAudio: true, displaySurface: "monitor" });
-    const { result } = renderHook(() => useScreenShare());
-
-    await act(async () => {
-      await result.current.setScreenShare(room, true, "video");
+    const { result } = await renderStartedShare({
+      supportedRestrictOwnAudio: true,
+      audioRestrictOwnAudio: true,
     });
 
     expect(result.current.echoWarning).toBeNull();
   });
 
   it("clears the echo warning when stopping, unpublishing, or resetting", async () => {
-    stubSupportedConstraints(false);
-    const room = makeRoom({ audioRestrictOwnAudio: undefined, displaySurface: "monitor" });
-    const { result } = renderHook(() => useScreenShare());
-
-    await act(async () => {
-      await result.current.setScreenShare(room, true, "video");
-    });
+    const { result, room } = await renderStartedShare();
     expect(result.current.echoWarning).toBe(SCREEN_SHARE_ECHO_ACTIVE_WARNING);
 
     await act(async () => {
@@ -108,21 +131,13 @@ describe("useScreenShare echo warning", () => {
     });
     expect(result.current.echoWarning).toBeNull();
 
-    await act(async () => {
-      await result.current.setScreenShare(room, true, "video");
-    });
+    await startScreenShare(result, room);
     expect(result.current.echoWarning).toBe(SCREEN_SHARE_ECHO_ACTIVE_WARNING);
 
-    act(() => {
-      result.current.onLocalTrackUnpublished({
-        source: Track.Source.ScreenShare,
-      } as LocalTrackPublication);
-    });
+    unpublishTrack(result, Track.Source.ScreenShare);
     expect(result.current.echoWarning).toBeNull();
 
-    await act(async () => {
-      await result.current.setScreenShare(room, true, "video");
-    });
+    await startScreenShare(result, room);
     expect(result.current.echoWarning).toBe(SCREEN_SHARE_ECHO_ACTIVE_WARNING);
 
     act(() => {
@@ -132,41 +147,22 @@ describe("useScreenShare echo warning", () => {
   });
 
   it("clears the echo warning without stopping video share when screen share audio is unpublished", async () => {
-    stubSupportedConstraints(false);
-    const room = makeRoom({ audioRestrictOwnAudio: undefined, displaySurface: "monitor" });
-    const { result } = renderHook(() => useScreenShare());
-
-    await act(async () => {
-      await result.current.setScreenShare(room, true, "video");
-    });
+    const { result } = await renderStartedShare();
     expect(result.current.echoWarning).toBe(SCREEN_SHARE_ECHO_ACTIVE_WARNING);
     expect(result.current.screenShareEnabled).toBe(true);
     expect(result.current.localPreview).not.toBeNull();
 
-    act(() => {
-      result.current.onLocalTrackUnpublished({
-        source: Track.Source.ScreenShareAudio,
-      } as LocalTrackPublication);
-    });
+    unpublishTrack(result, Track.Source.ScreenShareAudio);
     expect(result.current.echoWarning).toBeNull();
     expect(result.current.screenShareEnabled).toBe(true);
     expect(result.current.localPreview).not.toBeNull();
   });
 
   it("keeps the warning silent when no audio track is captured or a browser tab is shared", async () => {
-    stubSupportedConstraints(false);
-    const noAudioRoom = makeRoom({ includeAudio: false, displaySurface: "monitor" });
-    const tabRoom = makeRoom({ includeAudio: true, displaySurface: "browser" });
-    const { result } = renderHook(() => useScreenShare());
-
-    await act(async () => {
-      await result.current.setScreenShare(noAudioRoom, true, "video");
-    });
+    const { result } = await renderStartedShare({ includeAudio: false });
     expect(result.current.echoWarning).toBeNull();
 
-    await act(async () => {
-      await result.current.setScreenShare(tabRoom, true, "video");
-    });
+    await startScreenShare(result, makeRoom({ includeAudio: true, displaySurface: "browser" }));
     expect(result.current.echoWarning).toBeNull();
   });
 });
