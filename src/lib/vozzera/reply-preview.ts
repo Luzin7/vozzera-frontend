@@ -21,7 +21,7 @@ function appendText(parts: ReplyPreviewPart[], value: string): void {
   const text = collapseWhitespace(value);
   if (!text) return;
 
-  const last = parts[parts.length - 1];
+  const last = parts.at(-1);
   if (last?.kind === "text") {
     last.text += text;
     return;
@@ -78,7 +78,7 @@ function trimEdges(parts: ReplyPreviewPart[]): ReplyPreviewPart[] {
     if (!first.text) result.shift();
   }
 
-  const last = result[result.length - 1];
+  const last = result.at(-1);
   if (last?.kind === "text") {
     last.text = last.text.trimEnd();
     if (!last.text) result.pop();
@@ -87,11 +87,33 @@ function trimEdges(parts: ReplyPreviewPart[]): ReplyPreviewPart[] {
   return result;
 }
 
+function partText(part: ReplyPreviewPart): string {
+  return part.kind === "text" ? part.text : part.label;
+}
+
+function appendEllipsis(
+  truncated: ReplyPreviewPart[],
+  part: ReplyPreviewPart,
+  remaining: number,
+): void {
+  const sliced = partText(part).slice(0, remaining).trimEnd();
+  if (part.kind === "link") {
+    truncated.push({ kind: "link", label: `${sliced}…`, url: part.url });
+    return;
+  }
+
+  if (sliced) {
+    truncated.push({ kind: "text", text: `${sliced}…` });
+    return;
+  }
+
+  const last = truncated.at(-1);
+  if (last?.kind === "text") last.text = `${last.text.trimEnd()}…`;
+  if (last?.kind === "link") last.label = `${last.label}…`;
+}
+
 function truncateParts(parts: ReplyPreviewPart[], maxLength: number): ReplyPreviewPart[] {
-  const totalLength = parts.reduce(
-    (sum, part) => sum + (part.kind === "text" ? part.text.length : part.label.length),
-    0,
-  );
+  const totalLength = parts.reduce((sum, part) => sum + partText(part).length, 0);
   if (totalLength <= maxLength) return parts;
 
   const truncated: ReplyPreviewPart[] = [];
@@ -100,27 +122,14 @@ function truncateParts(parts: ReplyPreviewPart[], maxLength: number): ReplyPrevi
   for (const part of parts) {
     if (remaining <= 0) break;
 
-    const value = part.kind === "text" ? part.text : part.label;
-    if (value.length <= remaining) {
+    const length = partText(part).length;
+    if (length <= remaining) {
       truncated.push(part);
-      remaining -= value.length;
+      remaining -= length;
       continue;
     }
 
-    const sliced = value.slice(0, remaining).trimEnd();
-    if (part.kind === "link") {
-      truncated.push({ kind: "link", label: `${sliced}…`, url: part.url });
-      break;
-    }
-
-    if (sliced) {
-      truncated.push({ kind: "text", text: `${sliced}…` });
-      break;
-    }
-
-    const last = truncated[truncated.length - 1];
-    if (last?.kind === "text") last.text = `${last.text.trimEnd()}…`;
-    if (last?.kind === "link") last.label = `${last.label}…`;
+    appendEllipsis(truncated, part, remaining);
     break;
   }
 

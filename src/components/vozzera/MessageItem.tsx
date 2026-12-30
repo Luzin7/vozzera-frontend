@@ -448,9 +448,8 @@ export const MessageItem = memo(function MessageItem({
                 </div>
               )}
               {reactions.length > 0 && (
-                <div
-                  className="mt-1.5 flex flex-wrap items-center gap-1"
-                  role="group"
+                <fieldset
+                  className="m-0 mt-1.5 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0"
                   aria-label="Reações"
                 >
                   {reactions.map((reaction) => {
@@ -482,7 +481,7 @@ export const MessageItem = memo(function MessageItem({
                       triggerClassName="h-6 w-6 rounded-[10px] bg-transparent text-ink3 opacity-0 transition-opacity hover:bg-raised hover:text-ink1 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-70 [&_svg]:size-3.5"
                     />
                   )}
-                </div>
+                </fieldset>
               )}
               {grouped && <EditedLabel message={message} />}
               {hasActions && (

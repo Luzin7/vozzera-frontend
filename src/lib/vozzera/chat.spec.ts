@@ -468,6 +468,26 @@ describe("parseFrame", () => {
       },
       "message.updated": { topic: room, data: { ...messageRef, content: "oi" } },
       "message.deleted": { topic: room, data: { ...messageRef, is_mod: false } },
+      reaction_added: {
+        topic: room,
+        data: {
+          message_id: wsMessageId,
+          emoji: "🔥",
+          user_id: wsUserId,
+          username: "luan",
+          count: 1,
+        },
+      },
+      reaction_removed: {
+        topic: room,
+        data: {
+          message_id: wsMessageId,
+          emoji: "🔥",
+          user_id: wsUserId,
+          username: "luan",
+          count: 0,
+        },
+      },
       "typing.start": { topic: room, data: user },
       "typing.stop": { topic: room, data: user },
       "voice.presence.joined": { topic: room, data: [] },

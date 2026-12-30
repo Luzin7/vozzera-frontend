@@ -38,7 +38,7 @@ const MISSING_REPLY_TOAST = "Mensagem original não encontrada ou removida";
 function findMessageElement(container: HTMLElement | null, messageId: string): HTMLElement | null {
   if (!container) return null;
   for (const element of Array.from(container.querySelectorAll<HTMLElement>("[data-message-id]"))) {
-    if (element.getAttribute("data-message-id") === messageId) return element;
+    if (element.dataset["messageId"] === messageId) return element;
   }
   return null;
 }
@@ -300,7 +300,7 @@ export const MessageList = memo(function MessageList({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onLoadOlder(roomId);
+        if (entries.some((entry) => entry.isIntersecting)) void onLoadOlder(roomId);
       },
       { root: scrollContainer, rootMargin: "200px 0px 0px 0px" },
     );
