@@ -612,7 +612,6 @@ describe("listMessages", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("push API", () => {
   afterEach(() => vi.unstubAllGlobals());
 

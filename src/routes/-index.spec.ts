@@ -567,7 +567,6 @@ describe("call chat mascot", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("room deep link and service worker OPEN_ROOM", () => {
   afterEach(() => {
     window.history.replaceState(null, "", "/");

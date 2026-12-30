@@ -572,7 +572,6 @@ describe("useChat session lifecycle", () => {
   });
 });
 
-<<<<<<< HEAD
 describe("useChat web push and deep links", () => {
   it("syncs push subscription on loadSession when notifications are enabled and granted", async () => {
     window.localStorage.setItem("vozzera:notifications-enabled", "1");
