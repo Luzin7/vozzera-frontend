@@ -4,15 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Radius scale:
-   control 10px (buttons, inputs, triggers, items on dense rows)
-   nested 12px (cards/rows/banners inside padded surfaces, menu items)
-   panel 16px (panels, popovers, menus, cards, composer, notices)
-   dialog 22px (dialogs, alert dialogs, sheets, drawers)
-   rounded-full for pills, avatars, badges and circular controls.
-   Concentric nesting: child radius = max(0, parent radius - container padding).
-   A padded container must satisfy outer >= padding + child; use calc() when the
-   pair needs to follow its parent token directly. */
 @theme inline {
   --radius-control: 10px;
   --radius-nested: 12px;
@@ -99,8 +90,59 @@
 }
 
 :root,
-[data-theme="vozzera"] {
+[data-theme="vozzera"],
+[data-theme="meia-noite"],
+[data-theme="nevoa"],
+[data-theme="brasa"],
+[data-theme="synthwave"],
+[data-theme="floresta"] {
   color-scheme: dark;
+}
+
+:root,
+[data-theme="vozzera"],
+[data-theme="meia-noite"],
+[data-theme="nevoa"],
+[data-theme="claro"],
+[data-theme="brasa"],
+[data-theme="synthwave"],
+[data-theme="floresta"] {
+  --background: var(--stage);
+  --foreground: var(--ink1);
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-ink);
+  --ring: var(--focus-ring);
+}
+
+:root,
+[data-theme="vozzera"],
+[data-theme="meia-noite"],
+[data-theme="nevoa"] {
+  --live: #4ec98a;
+  --live-soft: #10241a;
+}
+
+:root,
+[data-theme="vozzera"],
+[data-theme="meia-noite"] {
+  --focus-ring: #99a0ab;
+  --brand: #dce3ec;
+  --brand-ink: #0b0f14;
+  --danger: #f26a64;
+  --danger-solid: #c73236;
+  --danger-soft: #2b1414;
+  --info: #8fb0d8;
+  --input: #73767d;
+  --chart-4: #9fa4ac;
+  --avatar-1: #8a8f96;
+  --avatar-2: #7f948d;
+  --avatar-3: #8583a0;
+  --avatar-4: #99808f;
+  --avatar-5: #a68a7c;
+}
+
+:root,
+[data-theme="vozzera"] {
   --radius: 1rem;
 
   --desk: #0a0a0b;
@@ -114,16 +156,7 @@
   --ink1: #f0f1f3;
   --ink2: #b8bcc3;
   --ink3: #8f949d;
-  --focus-ring: #99a0ab;
-  --brand: #dce3ec;
   --brand-soft: #1d2128;
-  --brand-ink: #0b0f14;
-  --live: #4ec98a;
-  --live-soft: #10241a;
-  --danger: #f26a64;
-  --danger-solid: #c73236;
-  --danger-soft: #2b1414;
-  --info: #8fb0d8;
   --glass-bar: rgba(18, 18, 20, 0.78);
   --glass-pop: rgba(28, 28, 31, 0.94);
   --sheen: inset 0 1px 0 rgba(240, 241, 243, 0.05);
@@ -132,18 +165,15 @@
     inset 0 1px 0 rgba(240, 241, 243, 0.05);
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(240, 241, 243, 0.045);
   --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(240, 241, 243, 0.065);
-  --font-ui: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-ui:
+    "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --background: var(--stage);
-  --foreground: var(--ink1);
   --card: var(--panel);
   --card-foreground: var(--ink1);
   --popover: var(--glass-pop);
   --popover-foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
   --secondary: var(--raised);
   --secondary-foreground: var(--ink1);
   --muted: var(--hover);
@@ -153,19 +183,11 @@
   --destructive: var(--danger-solid);
   --destructive-foreground: #fdf7f6;
   --border: transparent;
-  --input: #73767d;
-  --ring: var(--focus-ring);
 
   --chart-1: var(--brand);
   --chart-2: var(--live);
   --chart-3: var(--info);
-  --chart-4: #9fa4ac;
   --chart-5: var(--danger);
-  --avatar-1: #8a8f96;
-  --avatar-2: #7f948d;
-  --avatar-3: #8583a0;
-  --avatar-4: #99808f;
-  --avatar-5: #a68a7c;
 
   --sidebar: var(--console);
   --sidebar-foreground: var(--ink1);
@@ -178,7 +200,6 @@
 }
 
 [data-theme="meia-noite"] {
-  color-scheme: dark;
   --desk: #000000;
   --void: #050607;
   --console: #0a0c0f;
@@ -187,19 +208,9 @@
   --hover: #161b21;
   --raised: #1f262f;
   --inset: #050607;
-  --ink1: #edf2f7;
   --ink2: #b4bfcc;
   --ink3: #8b99aa;
-  --focus-ring: #99a0ab;
-  --brand: #dce3ec;
   --brand-soft: #1c2026;
-  --brand-ink: #0b0f14;
-  --live: #4ec98a;
-  --live-soft: #10241a;
-  --danger: #f26a64;
-  --danger-solid: #c73236;
-  --danger-soft: #2b1414;
-  --info: #8fb0d8;
   --glass-bar: rgba(10, 12, 15, 0.78);
   --glass-pop: rgba(16, 20, 24, 0.94);
   --sheen: inset 0 1px 0 rgba(237, 242, 247, 0.05);
@@ -208,22 +219,9 @@
     inset 0 1px 0 rgba(237, 242, 247, 0.05);
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(237, 242, 247, 0.045);
   --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(237, 242, 247, 0.065);
-  --background: var(--stage);
-  --foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
-  --input: #73767d;
-  --ring: var(--focus-ring);
-  --chart-4: #9fa4ac;
-  --avatar-1: #8a8f96;
-  --avatar-2: #7f948d;
-  --avatar-3: #8583a0;
-  --avatar-4: #99808f;
-  --avatar-5: #a68a7c;
 }
 
 [data-theme="nevoa"] {
-  color-scheme: dark;
   --desk: #0d1219;
   --void: #101620;
   --console: #111924;
@@ -232,15 +230,12 @@
   --hover: #222d3b;
   --raised: #263241;
   --inset: #0f1620;
-  --ink1: #edf2f7;
   --ink2: #b9c6d6;
   --ink3: #8b9bb0;
   --focus-ring: #8fb0cf;
   --brand: #7cc8f2;
   --brand-soft: #16303f;
   --brand-ink: #05161f;
-  --live: #4ec98a;
-  --live-soft: #10241a;
   --danger: #f2726d;
   --danger-solid: #cc3a3d;
   --danger-soft: #2e1516;
@@ -253,12 +248,7 @@
     inset 0 1px 0 rgba(237, 242, 247, 0.06);
   --shadow-card: 0 8px 24px rgba(2, 6, 12, 0.32), inset 0 1px 0 rgba(237, 242, 247, 0.05);
   --shadow-float: 0 16px 40px rgba(2, 6, 12, 0.5), inset 0 1px 0 rgba(237, 242, 247, 0.07);
-  --background: var(--stage);
-  --foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
   --input: #6a7f96;
-  --ring: var(--focus-ring);
   --chart-4: #a9bdd4;
   --avatar-1: #6f93b8;
   --avatar-2: #5f9a8c;
@@ -298,13 +288,8 @@
     inset 0 1px 0 rgba(16, 24, 34, 0.04);
   --shadow-card: 0 8px 24px rgba(16, 24, 34, 0.08), inset 0 1px 0 rgba(16, 24, 34, 0.035);
   --shadow-float: 0 16px 40px rgba(16, 24, 34, 0.14), inset 0 1px 0 rgba(16, 24, 34, 0.05);
-  --background: var(--stage);
-  --foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
   --destructive-foreground: #ffffff;
   --input: #5a616c;
-  --ring: var(--focus-ring);
   --chart-4: #64748a;
   --avatar-1: #3f6a8f;
   --avatar-2: #2f7767;
@@ -314,7 +299,6 @@
 }
 
 [data-theme="brasa"] {
-  color-scheme: dark;
   --desk: #0d0907;
   --void: #120d0a;
   --console: #191310;
@@ -344,12 +328,7 @@
     inset 0 1px 0 rgba(245, 239, 233, 0.05);
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(245, 239, 233, 0.05);
   --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(245, 239, 233, 0.07);
-  --background: var(--stage);
-  --foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
   --input: #9a8574;
-  --ring: var(--focus-ring);
   --chart-4: #d2b79e;
   --avatar-1: #b0866a;
   --avatar-2: #a38a6e;
@@ -359,7 +338,6 @@
 }
 
 [data-theme="synthwave"] {
-  color-scheme: dark;
   --desk: #0d0718;
   --void: #120a20;
   --console: #1a0f2c;
@@ -389,12 +367,7 @@
     inset 0 1px 0 rgba(243, 237, 255, 0.06);
   --shadow-card: 0 8px 24px rgba(4, 0, 12, 0.34), inset 0 1px 0 rgba(243, 237, 255, 0.05);
   --shadow-float: 0 16px 40px rgba(4, 0, 12, 0.52), inset 0 1px 0 rgba(243, 237, 255, 0.07);
-  --background: var(--stage);
-  --foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
   --input: #927fbf;
-  --ring: var(--focus-ring);
   --chart-4: #d0a9f0;
   --avatar-1: #b07ad6;
   --avatar-2: #8a7fe0;
@@ -404,7 +377,6 @@
 }
 
 [data-theme="floresta"] {
-  color-scheme: dark;
   --desk: #060d0a;
   --void: #0a1310;
   --console: #0f1c17;
@@ -434,18 +406,18 @@
     inset 0 1px 0 rgba(238, 245, 241, 0.05);
   --shadow-card: 0 8px 24px rgba(0, 4, 2, 0.36), inset 0 1px 0 rgba(238, 245, 241, 0.045);
   --shadow-float: 0 16px 40px rgba(0, 4, 2, 0.54), inset 0 1px 0 rgba(238, 245, 241, 0.065);
-  --background: var(--stage);
-  --foreground: var(--ink1);
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-ink);
   --input: #7a9a8c;
-  --ring: var(--focus-ring);
   --chart-4: #a7c9bb;
   --avatar-1: #6fa38f;
   --avatar-2: #7fa98a;
   --avatar-3: #6d9aa8;
   --avatar-4: #8fa37c;
   --avatar-5: #a3b58f;
+}
+
+[data-theme="meia-noite"],
+[data-theme="nevoa"] {
+  --ink1: #edf2f7;
 }
 
 @layer base {

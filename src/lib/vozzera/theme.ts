@@ -82,7 +82,7 @@ export function applyAppearance(
 ): void {
   if (doc === null) return;
   const root = doc.documentElement;
-  root.setAttribute("data-theme", theme);
+  root.dataset["theme"] = theme;
   const tokens: AccentTokens = resolveAccent(theme, accent, strength);
   root.style.setProperty("--brand", tokens.brand);
   root.style.setProperty("--brand-soft", tokens.soft);

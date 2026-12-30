@@ -38,10 +38,10 @@ type ParticipantTileProps = {
 };
 
 const TILE_CLASS =
-  "group/tile relative flex aspect-video w-full min-w-0 flex-col items-center justify-center gap-2 self-stretch rounded-xl border bg-card px-3 py-8 sm:gap-3";
+  "group/tile relative flex aspect-video w-full min-w-0 flex-col items-center justify-center gap-2 self-stretch rounded-panel border bg-card px-3 py-8 sm:gap-3";
 
 const TILE_MENU_TRIGGER_CLASS =
-  "group/volume absolute bottom-2 right-2 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-control bg-background/80 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+  "group/volume absolute bottom-2 right-2 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-[calc(var(--radius-panel)-0.5rem)] bg-background/80 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
 
 function ParticipantStatus({
   name,
@@ -99,7 +99,8 @@ const SPEAKING_CLASS =
 
 const NAME_CLASS =
   "line-clamp-2 max-w-full break-words text-center text-base font-semibold text-foreground";
-const AVATAR_CLASS = "h-14 w-14 shrink-0 rounded-2xl text-lg sm:h-16 sm:w-16 sm:text-xl";
+const AVATAR_CLASS =
+  "h-14 w-14 shrink-0 rounded-[calc(var(--radius-panel)-0.5rem)] text-lg sm:h-16 sm:w-16 sm:text-xl";
 
 export const ParticipantTile = memo(function ParticipantTile({
   identity,
@@ -208,7 +209,7 @@ export const ParticipantTile = memo(function ParticipantTile({
         />
       )}
       <div
-        className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-control bg-background/80 px-2 py-1 text-sm text-foreground ${isLocal ? "max-w-[calc(100%-1.5rem)]" : "max-w-[calc(100%-4.5rem)]"}`}
+        className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-[calc(var(--radius-panel)-0.75rem)] bg-background/80 px-2 py-1 text-sm text-foreground ${isLocal ? "max-w-[calc(100%-1.5rem)]" : "max-w-[calc(100%-4.5rem)]"}`}
       >
         <ParticipantStatus
           name={name}

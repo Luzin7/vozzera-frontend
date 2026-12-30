@@ -154,7 +154,7 @@ function MessageActions({
             size="icon"
             className="group/action h-11 w-11 text-muted-foreground hover:bg-transparent"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md group-hover/action:bg-muted">
+            <span className="flex h-7 w-7 items-center justify-center rounded-control group-hover/action:bg-muted">
               <MoreHorizontal className="h-4 w-4" />
             </span>
             <span className="sr-only">Ações da mensagem</span>

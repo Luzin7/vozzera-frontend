@@ -35,9 +35,19 @@ const CUSTOM_COLORS: AccentSelection[] = [
   "#808080",
   "#4a90d9",
 ];
-const NEUTRAL_DARK = { brand: "#dce3ec", soft: "#1d2128", ink: "#0b0f14" };
-const NEUTRAL_LIGHT = { brand: "#3d444d", soft: "#e2e6eb", ink: "#ffffff" };
+type AccentTuple = [brand: string, soft: string, ink: string];
+const NEUTRAL_DARK: AccentTuple = ["#dce3ec", "#1d2128", "#0b0f14"];
+const NEUTRAL_LIGHT: AccentTuple = ["#3d444d", "#e2e6eb", "#ffffff"];
 const MIN_TEXT_CONTRAST = 4.5;
+
+function expectAccent(
+  theme: ThemeId,
+  accent: AccentSelection,
+  strength: AccentStrength,
+  [brand, soft, ink]: AccentTuple,
+) {
+  expect(resolveAccent(theme, accent, strength)).toEqual({ brand, soft, ink });
+}
 
 function channelSpread(hex: string): number {
   const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
@@ -142,11 +152,7 @@ describe("theme default accents", () => {
 describe("accent overrides", () => {
   it.each(DARK_THEMES)("returns curated preset triples on %s at default strength", (theme) => {
     for (const preset of ACCENT_PRESETS) {
-      expect(resolveAccent(theme, preset.id, "padrao")).toEqual({
-        brand: preset.brand,
-        soft: preset.soft,
-        ink: preset.ink,
-      });
+      expectAccent(theme, preset.id, "padrao", [preset.brand, preset.soft, preset.ink]);
     }
   });
 
@@ -154,7 +160,7 @@ describe("accent overrides", () => {
     for (const theme of THEME_IDS) {
       const expected = THEME_SURFACES[theme].mode === "light" ? NEUTRAL_LIGHT : NEUTRAL_DARK;
       for (const strength of STRENGTHS) {
-        expect(resolveAccent(theme, "neutro", strength)).toEqual(expected);
+        expectAccent(theme, "neutro", strength, expected);
       }
     }
   });
@@ -175,54 +181,22 @@ describe("accent overrides", () => {
 
   it("darkens accents on the light theme and keeps white ink", () => {
     const violetDerived = resolveAccent("claro", "violeta", "padrao");
-    expect(violetDerived).toEqual({ brand: "#5238ff", soft: "#e0dbff", ink: "#ffffff" });
+    expectAccent("claro", "violeta", "padrao", ["#5238ff", "#e0dbff", "#ffffff"]);
     expect(contrastRatio(violetDerived.brand, "#dde4ec")).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
-    expect(resolveAccent("claro", "rosa", "padrao")).toEqual({
-      brand: "#bc1561",
-      soft: "#f3d5e3",
-      ink: "#ffffff",
-    });
+    expectAccent("claro", "rosa", "padrao", ["#bc1561", "#f3d5e3", "#ffffff"]);
   });
 
   it("derives preset accents at soft and strong intensities", () => {
-    expect(resolveAccent("vozzera", "violeta", "suave")).toEqual({
-      brand: "#a89dee",
-      soft: "#2a2838",
-      ink: "#0b081b",
-    });
-    expect(resolveAccent("vozzera", "violeta", "forte")).toEqual({
-      brand: "#afa3ff",
-      soft: "#2b293b",
-      ink: "#08041f",
-    });
-    expect(resolveAccent("claro", "violeta", "suave")).toEqual({
-      brand: "#5c49df",
-      soft: "#e2def9",
-      ink: "#ffffff",
-    });
+    expectAccent("vozzera", "violeta", "suave", ["#a89dee", "#2a2838", "#0b081b"]);
+    expectAccent("vozzera", "violeta", "forte", ["#afa3ff", "#2b293b", "#08041f"]);
+    expectAccent("claro", "violeta", "suave", ["#5c49df", "#e2def9", "#ffffff"]);
   });
 
   it("derives custom colors at every strength", () => {
-    expect(resolveAccent("vozzera", "#c0508a", "suave")).toEqual({
-      brand: "#bc7a9c",
-      soft: "#2d2129",
-      ink: "#160d12",
-    });
-    expect(resolveAccent("vozzera", "#c0508a", "padrao")).toEqual({
-      brand: "#ca6c9d",
-      soft: "#301f29",
-      ink: "#180c12",
-    });
-    expect(resolveAccent("vozzera", "#c0508a", "forte")).toEqual({
-      brand: "#e15fa2",
-      soft: "#341d2a",
-      ink: "#1b0912",
-    });
-    expect(resolveAccent("claro", "#c0508a", "padrao")).toEqual({
-      brand: "#a63c73",
-      soft: "#efdce6",
-      ink: "#ffffff",
-    });
+    expectAccent("vozzera", "#c0508a", "suave", ["#bc7a9c", "#2d2129", "#160d12"]);
+    expectAccent("vozzera", "#c0508a", "padrao", ["#ca6c9d", "#301f29", "#180c12"]);
+    expectAccent("vozzera", "#c0508a", "forte", ["#e15fa2", "#341d2a", "#1b0912"]);
+    expectAccent("claro", "#c0508a", "padrao", ["#a63c73", "#efdce6", "#ffffff"]);
   });
 
   it("lowers chroma when soft and raises it when strong", () => {
@@ -236,9 +210,11 @@ describe("accent overrides", () => {
   });
 
   it("falls back to the theme brand for an unknown accent", () => {
-    expect(resolveAccent("vozzera", "sepia" as AccentSelection, "padrao")).toEqual(
-      THEME_BRANDS.vozzera,
-    );
+    expectAccent("vozzera", "sepia" as AccentSelection, "padrao", [
+      THEME_BRANDS.vozzera.brand,
+      THEME_BRANDS.vozzera.soft,
+      THEME_BRANDS.vozzera.ink,
+    ]);
   });
 
   it("computes WCAG contrast ratios", () => {

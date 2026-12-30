@@ -44,7 +44,7 @@ function customColorValue(
   strength: AccentStrength,
   theme: ThemeId,
 ): string {
-  if (accent.charAt(0) === "#") return accent;
+  if (accent.startsWith("#")) return accent;
   return resolveAccent(theme, accent, strength).brand;
 }
 
@@ -81,7 +81,7 @@ export function AppearanceSettings() {
   const themeBrand = resolveAccent(theme, "tema", "padrao");
   const strengthEnabled = accent !== "tema";
   const isDefault = accent === "tema" && strength === "padrao";
-  const customSelected = accent.charAt(0) === "#";
+  const customSelected = accent.startsWith("#");
 
   return (
     <div className="space-y-5">
@@ -89,7 +89,10 @@ export function AppearanceSettings() {
         <p id="theme-heading" className="text-sm font-medium text-foreground">
           Tema
         </p>
-        <div role="group" aria-labelledby="theme-heading" className="grid gap-2 sm:grid-cols-2">
+        <fieldset
+          aria-labelledby="theme-heading"
+          className="m-0 grid min-w-0 gap-2 border-0 p-0 sm:grid-cols-2"
+        >
           {THEMES.map((option) => {
             const selected = theme === option.id;
             const tokens = resolveAccent(option.id, accent, strength);
@@ -117,7 +120,7 @@ export function AppearanceSettings() {
               </button>
             );
           })}
-        </div>
+        </fieldset>
       </section>
 
       <section className="space-y-3">
@@ -134,7 +137,10 @@ export function AppearanceSettings() {
             Restaurar padrão
           </button>
         </div>
-        <div role="group" aria-labelledby="accent-heading" className="flex flex-wrap gap-2">
+        <fieldset
+          aria-labelledby="accent-heading"
+          className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+        >
           <button
             type="button"
             aria-pressed={accent === "tema"}
@@ -146,7 +152,7 @@ export function AppearanceSettings() {
               className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-ink3/30"
               style={{ backgroundColor: themeBrand.brand }}
             />
-            Do tema
+            <span>Do tema</span>
           </button>
           {ACCENT_PRESETS.map((preset) => (
             <button
@@ -175,19 +181,18 @@ export function AppearanceSettings() {
               }}
               className="h-4 w-4 cursor-pointer rounded-full border-0 bg-transparent p-0"
             />
-            Outra cor
+            <span>Outra cor</span>
           </label>
-        </div>
+        </fieldset>
       </section>
 
       <section className="flex flex-wrap items-center justify-between gap-3">
         <p id="strength-heading" className="text-sm font-medium text-foreground">
           Intensidade
         </p>
-        <div
-          role="group"
+        <fieldset
           aria-labelledby="strength-heading"
-          className="inline-flex gap-1 rounded-full bg-console p-1"
+          className="m-0 inline-flex min-w-0 gap-1 rounded-full border-0 bg-console p-1"
         >
           {ACCENT_STRENGTHS.map((option) => {
             const selected = strength === option.id;
@@ -206,7 +211,7 @@ export function AppearanceSettings() {
               </button>
             );
           })}
-        </div>
+        </fieldset>
       </section>
     </div>
   );

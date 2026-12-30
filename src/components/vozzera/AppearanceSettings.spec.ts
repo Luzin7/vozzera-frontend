@@ -26,6 +26,20 @@ function cssVar(name: string): string {
   return document.documentElement.style.getPropertyValue(name);
 }
 
+function expectBrand(brand: string, soft?: string, ink?: string) {
+  expect(cssVar("--brand")).toBe(brand);
+  if (soft !== undefined) expect(cssVar("--brand-soft")).toBe(soft);
+  if (ink !== undefined) expect(cssVar("--brand-ink")).toBe(ink);
+}
+
+function pressed(name: string): string | null {
+  return button(name).getAttribute("aria-pressed");
+}
+
+function colorInput(): HTMLInputElement {
+  return screen.getByLabelText("Outra cor") as HTMLInputElement;
+}
+
 function renderSettings() {
   return render(createElement(AppearanceSettings));
 }
@@ -49,9 +63,9 @@ describe("AppearanceSettings themes", () => {
     for (const name of THEME_BUTTONS) {
       expect(button(name)).toBeTruthy();
     }
-    expect(button("Vozzera Padrão").getAttribute("aria-pressed")).toBe("true");
+    expect(pressed("Vozzera Padrão")).toBe("true");
     for (const name of THEME_BUTTONS.slice(1)) {
-      expect(button(name).getAttribute("aria-pressed")).toBe("false");
+      expect(pressed(name)).toBe("false");
     }
   });
 
@@ -62,9 +76,9 @@ describe("AppearanceSettings themes", () => {
 
     expect(document.documentElement.getAttribute("data-theme")).toBe("nevoa");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("nevoa");
-    expect(button("Névoa Frio").getAttribute("aria-pressed")).toBe("true");
-    expect(button("Vozzera Padrão").getAttribute("aria-pressed")).toBe("false");
-    expect(cssVar("--brand")).toBe("#7cc8f2");
+    expect(pressed("Névoa Frio")).toBe("true");
+    expect(pressed("Vozzera Padrão")).toBe("false");
+    expectBrand("#7cc8f2");
   });
 
   it("renders previews with each theme brand", () => {
@@ -89,7 +103,7 @@ describe("AppearanceSettings themes", () => {
 
     renderSettings();
 
-    expect(button("Claro").getAttribute("aria-pressed")).toBe("true");
+    expect(pressed("Claro")).toBe("true");
   });
 
   it("falls back to the default when the saved theme is invalid", () => {
@@ -97,7 +111,7 @@ describe("AppearanceSettings themes", () => {
 
     renderSettings();
 
-    expect(button("Vozzera Padrão").getAttribute("aria-pressed")).toBe("true");
+    expect(pressed("Vozzera Padrão")).toBe("true");
   });
 });
 
@@ -106,11 +120,11 @@ describe("AppearanceSettings accent", () => {
     renderSettings();
 
     expect(screen.getByText("Cor de destaque")).toBeTruthy();
-    expect(button("Do tema").getAttribute("aria-pressed")).toBe("true");
+    expect(pressed("Do tema")).toBe("true");
     for (const label of PRESET_LABELS) {
-      expect(button(label).getAttribute("aria-pressed")).toBe("false");
+      expect(pressed(label)).toBe("false");
     }
-    const custom = screen.getByLabelText("Outra cor") as HTMLInputElement;
+    const custom = colorInput();
     expect(custom.type).toBe("color");
     expect(custom.value).toBe("#dce3ec");
     expect(screen.getByText("Outra cor")).toBeTruthy();
@@ -122,12 +136,10 @@ describe("AppearanceSettings accent", () => {
     fireEvent.click(button("Violeta"));
 
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("violeta");
-    expect(button("Violeta").getAttribute("aria-pressed")).toBe("true");
-    expect(button("Do tema").getAttribute("aria-pressed")).toBe("false");
-    expect(cssVar("--brand")).toBe("#9b8cff");
-    expect(cssVar("--brand-soft")).toBe("#1c1740");
-    expect(cssVar("--brand-ink")).toBe("#150c3d");
-    expect((screen.getByLabelText("Outra cor") as HTMLInputElement).value).toBe("#9b8cff");
+    expect(pressed("Violeta")).toBe("true");
+    expect(pressed("Do tema")).toBe("false");
+    expectBrand("#9b8cff", "#1c1740", "#150c3d");
+    expect(colorInput().value).toBe("#9b8cff");
   });
 
   it("applies a custom color through the color input", () => {
@@ -136,8 +148,8 @@ describe("AppearanceSettings accent", () => {
     fireEvent.change(screen.getByLabelText("Outra cor"), { target: { value: "#c0508a" } });
 
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("#c0508a");
-    expect(cssVar("--brand")).toBe("#ca6c9d");
-    expect((screen.getByLabelText("Outra cor") as HTMLInputElement).value).toBe("#c0508a");
+    expectBrand("#ca6c9d");
+    expect(colorInput().value).toBe("#c0508a");
   });
 
   it("keeps previews on the override brand while an override is active", () => {
@@ -156,9 +168,7 @@ describe("AppearanceSettings accent", () => {
     fireEvent.click(button("Claro"));
 
     expect(document.documentElement.getAttribute("data-theme")).toBe("claro");
-    expect(cssVar("--brand")).toBe("#5238ff");
-    expect(cssVar("--brand-soft")).toBe("#e0dbff");
-    expect(cssVar("--brand-ink")).toBe("#ffffff");
+    expectBrand("#5238ff", "#e0dbff", "#ffffff");
   });
 
   it("disables intensity while using the theme accent and enables it for overrides", () => {
@@ -171,7 +181,7 @@ describe("AppearanceSettings accent", () => {
     fireEvent.click(button("Menta"));
 
     expect((button("Suave") as HTMLButtonElement).disabled).toBe(false);
-    expect(button("Padrão").getAttribute("aria-pressed")).toBe("true");
+    expect(pressed("Padrão")).toBe("true");
   });
 
   it("persists the intensity and re-derives the accent", () => {
@@ -181,13 +191,13 @@ describe("AppearanceSettings accent", () => {
     fireEvent.click(button("Suave"));
 
     expect(localStorage.getItem(ACCENT_STRENGTH_STORAGE_KEY)).toBe("suave");
-    expect(button("Suave").getAttribute("aria-pressed")).toBe("true");
-    expect(cssVar("--brand")).toBe("#a89dee");
+    expect(pressed("Suave")).toBe("true");
+    expectBrand("#a89dee");
 
     fireEvent.click(button("Forte"));
 
     expect(localStorage.getItem(ACCENT_STRENGTH_STORAGE_KEY)).toBe("forte");
-    expect(cssVar("--brand")).toBe("#afa3ff");
+    expectBrand("#afa3ff");
   });
 
   it("keeps neutral accents fixed across intensities", () => {
@@ -196,10 +206,8 @@ describe("AppearanceSettings accent", () => {
     fireEvent.click(button("Neutro"));
     fireEvent.click(button("Forte"));
 
-    expect(button("Neutro").getAttribute("aria-pressed")).toBe("true");
-    expect(cssVar("--brand")).toBe("#dce3ec");
-    expect(cssVar("--brand-soft")).toBe("#1d2128");
-    expect(cssVar("--brand-ink")).toBe("#0b0f14");
+    expect(pressed("Neutro")).toBe("true");
+    expectBrand("#dce3ec", "#1d2128", "#0b0f14");
   });
 
   it("restores the default accent and intensity", () => {
@@ -213,9 +221,9 @@ describe("AppearanceSettings accent", () => {
 
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("tema");
     expect(localStorage.getItem(ACCENT_STRENGTH_STORAGE_KEY)).toBe("padrao");
-    expect(button("Do tema").getAttribute("aria-pressed")).toBe("true");
-    expect(button("Padrão").getAttribute("aria-pressed")).toBe("true");
-    expect(cssVar("--brand")).toBe("#4fd1b5");
+    expect(pressed("Do tema")).toBe("true");
+    expect(pressed("Padrão")).toBe("true");
+    expectBrand("#4fd1b5");
     expect((button("Restaurar padrão") as HTMLButtonElement).disabled).toBe(true);
   });
 });

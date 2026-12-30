@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { Popover } from "@radix-ui/react-popover";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -44,14 +43,18 @@ function cssVar(name: string): string {
   return document.documentElement.style.getPropertyValue(name);
 }
 
+function expectBrand(brand: string, soft?: string, ink?: string) {
+  expect(cssVar("--brand")).toBe(brand);
+  if (soft !== undefined) expect(cssVar("--brand-soft")).toBe(soft);
+  if (ink !== undefined) expect(cssVar("--brand-ink")).toBe(ink);
+}
+
 afterEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("style");
   document.head.innerHTML = "";
 });
-
-void Popover;
 
 describe("theme storage", () => {
   it("falls back to the Vozzera theme when nothing is stored", () => {
@@ -140,9 +143,7 @@ describe("applying appearance", () => {
   it("sets data-theme and the theme brand tokens", () => {
     applyAppearance(document, "brasa", "tema", "padrao");
     expect(document.documentElement.getAttribute("data-theme")).toBe("brasa");
-    expect(cssVar("--brand")).toBe("#f5a623");
-    expect(cssVar("--brand-soft")).toBe("#33220f");
-    expect(cssVar("--brand-ink")).toBe("#190e01");
+    expectBrand("#f5a623", "#33220f", "#190e01");
   });
 
   it("sets data-theme and persists the chosen theme", () => {
@@ -150,7 +151,7 @@ describe("applying appearance", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("meia-noite");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("meia-noite");
     expect(getTheme()).toBe("meia-noite");
-    expect(cssVar("--brand")).toBe("#dce3ec");
+    expectBrand("#dce3ec");
   });
 
   it("updates the theme-color meta to the theme colour", () => {
@@ -166,30 +167,24 @@ describe("applying appearance", () => {
   it("persists and applies the accent override", () => {
     setAccent("violeta");
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("violeta");
-    expect(cssVar("--brand")).toBe("#9b8cff");
-    expect(cssVar("--brand-soft")).toBe("#1c1740");
-    expect(cssVar("--brand-ink")).toBe("#150c3d");
+    expectBrand("#9b8cff", "#1c1740", "#150c3d");
 
     setAccentStrength("forte");
     expect(localStorage.getItem(ACCENT_STRENGTH_STORAGE_KEY)).toBe("forte");
-    expect(cssVar("--brand")).toBe("#afa3ff");
-    expect(cssVar("--brand-soft")).toBe("#2b293b");
-    expect(cssVar("--brand-ink")).toBe("#08041f");
+    expectBrand("#afa3ff", "#2b293b", "#08041f");
   });
 
   it("recomputes the accent when the theme changes", () => {
     setAccent("violeta");
     setTheme("claro");
     expect(document.documentElement.getAttribute("data-theme")).toBe("claro");
-    expect(cssVar("--brand")).toBe("#5238ff");
-    expect(cssVar("--brand-soft")).toBe("#e0dbff");
-    expect(cssVar("--brand-ink")).toBe("#ffffff");
+    expectBrand("#5238ff", "#e0dbff", "#ffffff");
   });
 
   it("applies custom hex accents", () => {
     setAccent("#c0508a");
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("#c0508a");
-    expect(cssVar("--brand")).toBe("#ca6c9d");
+    expectBrand("#ca6c9d");
   });
 
   it("restores the theme accent and default strength", () => {
@@ -201,8 +196,7 @@ describe("applying appearance", () => {
 
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("tema");
     expect(localStorage.getItem(ACCENT_STRENGTH_STORAGE_KEY)).toBe("padrao");
-    expect(cssVar("--brand")).toBe("#4fd1b5");
-    expect(cssVar("--brand-soft")).toBe("#123128");
+    expectBrand("#4fd1b5", "#123128");
   });
 
   it("ignores applying without a document", () => {
@@ -230,7 +224,7 @@ describe("theme boot script", () => {
 
       expect(document.documentElement.getAttribute("data-theme")).toBe(theme);
       expect(meta.getAttribute("content")).toBe(color);
-      expect(cssVar("--brand")).toBe(brand);
+      expectBrand(brand);
     },
   );
 
@@ -251,9 +245,7 @@ describe("theme boot script", () => {
     runBootScript();
 
     expect(document.documentElement.getAttribute("data-theme")).toBe("vozzera");
-    expect(cssVar("--brand")).toBe("#afa3ff");
-    expect(cssVar("--brand-soft")).toBe("#2b293b");
-    expect(cssVar("--brand-ink")).toBe("#08041f");
+    expectBrand("#afa3ff", "#2b293b", "#08041f");
   });
 
   it("recomputes the saved accent for the light theme", () => {
@@ -262,9 +254,7 @@ describe("theme boot script", () => {
 
     runBootScript();
 
-    expect(cssVar("--brand")).toBe("#5238ff");
-    expect(cssVar("--brand-soft")).toBe("#e0dbff");
-    expect(cssVar("--brand-ink")).toBe("#ffffff");
+    expectBrand("#5238ff", "#e0dbff", "#ffffff");
   });
 
   it("applies saved custom colors and ignores invalid accent settings", () => {
@@ -273,14 +263,12 @@ describe("theme boot script", () => {
 
     runBootScript();
 
-    expect(cssVar("--brand")).toBe("#bc7a9c");
+    expectBrand("#bc7a9c");
 
     localStorage.setItem(ACCENT_STORAGE_KEY, "sepia");
     localStorage.setItem(ACCENT_STRENGTH_STORAGE_KEY, "extremo");
     runBootScript();
 
-    expect(cssVar("--brand")).toBe("#dce3ec");
-    expect(cssVar("--brand-soft")).toBe("#1d2128");
-    expect(cssVar("--brand-ink")).toBe("#0b0f14");
+    expectBrand("#dce3ec", "#1d2128", "#0b0f14");
   });
 });

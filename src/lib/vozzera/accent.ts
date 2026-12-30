@@ -47,6 +47,34 @@ export type AccentRuntime = {
   contrastRatio: (first: string, second: string) => number;
 };
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function channelLuminance(channel: number): number {
+  const unit = channel / 255;
+  return unit <= 0.04045 ? unit / 12.92 : Math.pow((unit + 0.055) / 1.055, 2.4);
+}
+
+function hueToChannel(value: number, min: number, max: number): number {
+  const hue = ((value % 1) + 1) % 1;
+  if (hue * 6 < 1) return min + (max - min) * hue * 6;
+  if (hue * 2 < 1) return max;
+  if (hue * 3 < 2) return min + (max - min) * (2 / 3 - hue) * 6;
+  return min;
+}
+
+export function normalizeHex(raw: string | null | undefined): AccentHex | null {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(value) ? (value as AccentHex) : null;
+}
+
+export function parseStrength(raw: string | null | undefined): AccentStrength {
+  if (raw === "suave" || raw === "forte" || raw === "padrao") return raw;
+  return "padrao";
+}
+
 function createAccentRuntime(): AccentRuntime {
   type Rgb = [number, number, number];
   type Hsl = [number, number, number];
@@ -100,10 +128,6 @@ function createAccentRuntime(): AccentRuntime {
   const NEUTRAL_LIGHT: AccentTokens = { brand: "#3d444d", soft: "#e2e6eb", ink: "#ffffff" };
   const MIN_CONTRAST = 4.5;
 
-  function clamp(value: number, min: number, max: number): number {
-    return Math.min(max, Math.max(min, value));
-  }
-
   function toHex(value: number): string {
     const rounded = Math.round(clamp(value, 0, 255));
     return (rounded < 16 ? "0" : "") + rounded.toString(16);
@@ -116,11 +140,6 @@ function createAccentRuntime(): AccentRuntime {
   function hexToRgb(hex: string): Rgb {
     const value = Number.parseInt(hex.slice(1), 16);
     return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-  }
-
-  function channelLuminance(channel: number): number {
-    const unit = channel / 255;
-    return unit <= 0.04045 ? unit / 12.92 : Math.pow((unit + 0.055) / 1.055, 2.4);
   }
 
   function luminance(hex: string): number {
@@ -158,14 +177,6 @@ function createAccentRuntime(): AccentRuntime {
     return [hue * 60, saturation, light];
   }
 
-  function hueToChannel(value: number, min: number, max: number): number {
-    const hue = ((value % 1) + 1) % 1;
-    if (hue * 6 < 1) return min + (max - min) * hue * 6;
-    if (hue * 2 < 1) return max;
-    if (hue * 3 < 2) return min + (max - min) * (2 / 3 - hue) * 6;
-    return min;
-  }
-
   function hslToRgb(hsl: Hsl): Rgb {
     const hue = (((hsl[0] % 360) + 360) % 360) / 360;
     const saturation = clamp(hsl[1], 0, 1);
@@ -195,12 +206,6 @@ function createAccentRuntime(): AccentRuntime {
     return { brand: tokens.brand, soft: tokens.soft, ink: tokens.ink };
   }
 
-  function normalizeHex(raw: string | null | undefined): AccentHex | null {
-    if (typeof raw !== "string") return null;
-    const value = raw.trim().toLowerCase();
-    return /^#[0-9a-f]{6}$/.test(value) ? (value as AccentHex) : null;
-  }
-
   function parseAccent(raw: string | null | undefined): AccentSelection {
     if (typeof raw !== "string") return "tema";
     const value = raw.trim().toLowerCase();
@@ -210,26 +215,17 @@ function createAccentRuntime(): AccentRuntime {
     return normalizeHex(value) ?? "tema";
   }
 
-  function parseStrength(raw: string | null | undefined): AccentStrength {
-    if (raw === "suave" || raw === "forte" || raw === "padrao") return raw;
-    return "padrao";
-  }
-
   function findPreset(id: string): AccentPreset | null {
     return ACCENT_PRESETS.find((preset) => preset.id === id) ?? null;
   }
 
   function themeBrand(theme: string): AccentTokens {
-    const key: ThemeId = Object.prototype.hasOwnProperty.call(THEME_BRANDS, theme)
-      ? (theme as ThemeId)
-      : "vozzera";
+    const key: ThemeId = Object.hasOwn(THEME_BRANDS, theme) ? (theme as ThemeId) : "vozzera";
     return THEME_BRANDS[key];
   }
 
   function themeSurface(theme: string): ThemeSurface {
-    const key: ThemeId = Object.prototype.hasOwnProperty.call(THEME_SURFACES, theme)
-      ? (theme as ThemeId)
-      : "vozzera";
+    const key: ThemeId = Object.hasOwn(THEME_SURFACES, theme) ? (theme as ThemeId) : "vozzera";
     return THEME_SURFACES[key];
   }
 
@@ -314,10 +310,10 @@ export const ACCENT_STRENGTHS: readonly AccentStrengthOption[] = runtime.ACCENT_
 export const DEFAULT_ACCENT: AccentSelection = "tema";
 export const DEFAULT_STRENGTH: AccentStrength = "padrao";
 
+const RUNTIME_HELPERS = [clamp, channelLuminance, hueToChannel, normalizeHex, parseStrength];
+
 export const parseAccent = runtime.parseAccent;
-export const parseStrength = runtime.parseStrength;
-export const normalizeHex = runtime.normalizeHex;
 export const resolveAccent = runtime.resolveAccent;
 export const contrastRatio = runtime.contrastRatio;
 
-export const ACCENT_RUNTIME_SOURCE = createAccentRuntime.toString();
+export const ACCENT_RUNTIME_SOURCE = `function(){${RUNTIME_HELPERS.map((helper) => helper.toString()).join("")}return (${createAccentRuntime.toString()})();}`;

@@ -504,14 +504,14 @@ export const RoomSidebar = memo(function RoomSidebar({
                         <span className="flex min-w-0 items-center gap-2">
                           <SpeakingRing
                             identity={identity}
-                            baseClassName="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] transition-[box-shadow] duration-150 motion-reduce:transition-none"
+                            baseClassName="flex h-6 w-6 shrink-0 items-center justify-center rounded-[calc(var(--radius-nested)-0.25rem)] transition-[box-shadow] duration-150 motion-reduce:transition-none"
                             speakingClassName="shadow-[0_0_0_2px_var(--live)]"
                             idleClassName="shadow-none"
                           >
                             <ProfileAvatar
                               username={name}
                               avatarURL={profiles[identity]?.avatarURL}
-                              className="h-6 w-6 rounded-[8px] text-[10px]"
+                              className="h-6 w-6 rounded-[calc(var(--radius-nested)-0.25rem)] text-[10px]"
                             />
                           </SpeakingRing>
                           <span className="truncate">{displayName}</span>
@@ -634,7 +634,7 @@ export const RoomSidebar = memo(function RoomSidebar({
                     <ProfileAvatar
                       username={dm.peer.username}
                       avatarURL={dm.peer.avatar_url}
-                      className="h-6 w-6 shrink-0 rounded-[8px] text-[10px]"
+                      className="h-6 w-6 shrink-0 rounded-[calc(var(--radius-nested)-0.25rem)] text-[10px]"
                     />
                     <span
                       className={
@@ -754,7 +754,7 @@ export const RoomSidebar = memo(function RoomSidebar({
             <ProfileAvatar
               username={username ?? "você"}
               avatarURL={currentUserId ? profiles[currentUserId]?.avatarURL : undefined}
-              className="h-8 w-8 shrink-0 rounded-[8px] text-xs"
+              className="h-8 w-8 shrink-0 rounded-[calc(var(--radius-panel)-0.5rem)] text-xs"
             />
             <div className="min-w-0">
               <p className="truncate text-[15px] font-medium text-ink1">
