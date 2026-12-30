@@ -13,7 +13,6 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ProfileCard, ProfileCardAvatar } from "@/components/vozzera/ProfileCard";
@@ -97,66 +96,36 @@ type AvatarActionsProps = Props & { onPick: () => void; onRemove: () => void };
 function AvatarActions({ model, onPick, onRemove }: Readonly<AvatarActionsProps>) {
   if (model.avatarPhase === "removing")
     return <p className="text-sm text-muted-foreground">Removendo foto...</p>;
-  if (model.avatarPhase === "preparing")
-    return (
-      <>
-        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-          Preparando a foto...
-        </p>
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className={ACTION_BUTTON}
+        disabled={model.saving}
+        onClick={onPick}
+      >
+        Alterar foto
+      </Button>
+      {model.avatarPreview && (
         <Button
           type="button"
           variant="ghost"
           className={ACTION_BUTTON}
-          onClick={model.cancelAvatar}
-        >
-          Cancelar
-        </Button>
-      </>
-    );
-  if (model.avatarPhase === "uploading")
-    return (
-      <>
-        <Progress
-          value={model.avatarProgress}
-          aria-label="Enviando foto"
-          className="min-w-0 flex-1"
-        />
-        <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
-          {model.avatarProgress}%
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          className={ACTION_BUTTON}
-          onClick={model.cancelAvatar}
-        >
-          Cancelar
-        </Button>
-      </>
-    );
-  if (model.avatarPreview)
-    return (
-      <>
-        <Button type="button" className={ACTION_BUTTON} onClick={() => void model.saveAvatar()}>
-          Usar foto
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className={ACTION_BUTTON}
+          disabled={model.saving}
           onClick={model.cancelAvatar}
         >
           Descartar
         </Button>
-      </>
-    );
-  return (
-    <>
-      <Button type="button" variant="outline" className={ACTION_BUTTON} onClick={onPick}>
-        Alterar foto
-      </Button>
-      {model.avatarURL && (
-        <Button type="button" variant="ghost" className={ACTION_BUTTON} onClick={onRemove}>
+      )}
+      {!model.avatarPreview && model.avatarURL && (
+        <Button
+          type="button"
+          variant="ghost"
+          className={ACTION_BUTTON}
+          disabled={model.saving}
+          onClick={onRemove}
+        >
           Remover
         </Button>
       )}
@@ -165,7 +134,6 @@ function AvatarActions({ model, onPick, onRemove }: Readonly<AvatarActionsProps>
 }
 
 function avatarHint(model: Model): string {
-  if (model.avatarPhase === "uploading") return "Enviando foto...";
   if (model.avatarPreview) return AVATAR_PENDING_HINT;
   return AVATAR_HINT;
 }

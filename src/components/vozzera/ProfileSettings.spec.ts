@@ -16,10 +16,7 @@ const makeModel = (overrides: Partial<Model> = {}): Model => ({
   available: true,
   saving: false,
   avatarPhase: "idle",
-  avatarBusy: false,
-  avatarCancelable: false,
   avatarPreview: "",
-  avatarProgress: 0,
   avatarError: "",
   error: "",
   displayNameError: "",
@@ -28,7 +25,6 @@ const makeModel = (overrides: Partial<Model> = {}): Model => ({
   save: vi.fn(async () => {}),
   reload: vi.fn(),
   changeAvatar: vi.fn(async () => {}),
-  saveAvatar: vi.fn(async () => {}),
   removeAvatar: vi.fn(async () => {}),
   cancelAvatar: vi.fn(),
   ...overrides,
@@ -208,49 +204,31 @@ describe("ProfileSettings avatar", () => {
     expect(model.changeAvatar).toHaveBeenCalledWith(file);
   });
 
-  it("asks to use or discard a prepared photo", () => {
+  it("shows the picked photo and lets the user discard it", () => {
     const { model } = renderSettings({ avatarPreview: "blob:preview" });
 
     expect(screen.getByText("Esta foto ainda não foi salva.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Alterar foto" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Alterar foto" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Usar foto" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Usar foto" }));
     fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
 
-    expect(model.saveAvatar).toHaveBeenCalledTimes(1);
     expect(model.cancelAvatar).toHaveBeenCalledTimes(1);
   });
 
-  it("says the photo is being prepared before any upload", () => {
-    renderSettings({ avatarPhase: "preparing", avatarBusy: true, avatarCancelable: true });
+  it("disables the photo actions while saving", () => {
+    renderSettings({ saving: true, avatarPreview: "blob:preview" });
 
-    expect(screen.getByText("Preparando a foto...")).toBeTruthy();
-    expect(screen.queryByRole("progressbar")).toBeNull();
-  });
+    const changeButton = screen.getByRole("button", {
+      name: "Alterar foto",
+    }) as HTMLButtonElement;
+    const discardButton = screen.getByRole("button", {
+      name: "Descartar",
+    }) as HTMLButtonElement;
 
-  it("shows the real upload progress with a single cancel action", () => {
-    const { model } = renderSettings({
-      avatarPhase: "uploading",
-      avatarBusy: true,
-      avatarCancelable: true,
-      avatarPreview: "blob:preview",
-      avatarProgress: 42,
-    });
-
-    expect(screen.getByRole("progressbar", { name: "Enviando foto" })).toBeTruthy();
-    expect(screen.getByText("42%")).toBeTruthy();
-    expect(screen.queryByText("Preparando a foto...")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Usar foto" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-
-    expect(model.cancelAvatar).toHaveBeenCalledTimes(1);
-  });
-
-  it("starts the upload progress at zero", () => {
-    renderSettings({ avatarPhase: "uploading", avatarBusy: true, avatarPreview: "blob:preview" });
-
-    expect(screen.getByText("0%")).toBeTruthy();
+    expect(changeButton.disabled).toBe(true);
+    expect(discardButton.disabled).toBe(true);
   });
 
   it("shows the avatar error next to the photo, before the fields", () => {
@@ -292,7 +270,7 @@ describe("ProfileSettings avatar", () => {
   });
 
   it("says the photo is being removed", () => {
-    renderSettings({ avatarPhase: "removing", avatarBusy: true });
+    renderSettings({ avatarPhase: "removing" });
 
     expect(screen.getByText("Removendo foto...")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Alterar foto" })).toBeNull();
