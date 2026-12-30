@@ -470,8 +470,8 @@ export function VoiceCallView({
           </output>
         )}
         {screenShareEnabled && screenShareEchoWarning && (
-          <output className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-[14px] bg-amber-soft px-4 py-2 text-xs font-normal text-ink1">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber" aria-hidden="true" />
+          <output className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-[14px] bg-brand-soft px-4 py-2 text-xs font-normal text-ink1">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
             <span>{screenShareEchoWarning}</span>
           </output>
         )}

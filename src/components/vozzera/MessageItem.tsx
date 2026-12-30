@@ -368,7 +368,7 @@ export const MessageItem = memo(function MessageItem({
                 userId={message.userId}
                 username={message.username}
                 displayName={message.displayName}
-                className="min-w-0 truncate rounded-sm text-[15px] font-medium text-ink1 hover:text-amber hover:underline"
+                className="min-w-0 truncate rounded-sm text-[15px] font-medium text-ink1 hover:text-brand hover:underline"
               >
                 {message.displayName || message.username}
               </ProfileCardTrigger>
@@ -465,7 +465,7 @@ export const MessageItem = memo(function MessageItem({
                         className={cn(
                           "inline-flex h-6 cursor-pointer items-center gap-1 rounded-[10px] px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none",
                           reacted
-                            ? "bg-amber-soft text-amber shadow-sheen hover:bg-amber-soft/80"
+                            ? "bg-brand-soft text-brand shadow-sheen hover:bg-brand-soft/80"
                             : "bg-panel text-ink2 shadow-sheen hover:bg-raised hover:text-ink1",
                         )}
                       >

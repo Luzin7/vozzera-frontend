@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="50 30 140 172" role="img" aria-label="Fantasminha · Uma cor"><title>Fantasminha · Uma cor</title><defs>
           <mask id="uma-cor-cut">
-            <rect x="40" y="20" width="160" height="190" fill="#FFFFFF"/>
+            <rect x="40" y="20" width="160" height="190" fill="#ffffff"/>
             <rect x="87" y="112" width="18" height="24" rx="9" fill="#000000"/>
             <rect x="135" y="112" width="18" height="24" rx="9" fill="#000000"/>
           </mask>
         </defs>
-        <rect x="78" y="39" width="84" height="21" rx="10.5" fill="#938A80"/>
-        <path d="M62 126 C62 84 86 67 120 67 C154 67 178 84 178 126 V176 C178 189 167 194 158 186 L146 175 C140 169 132 169 126 175 L120 181 L114 175 C108 169 100 169 94 175 L82 186 C73 194 62 189 62 176 Z" fill="#938A80" mask="url(#uma-cor-cut)"/></svg>
+        <rect x="78" y="39" width="84" height="21" rx="10.5" fill="#8492a3"/>
+        <path d="M62 126 C62 84 86 67 120 67 C154 67 178 84 178 126 V176 C178 189 167 194 158 186 L146 175 C140 169 132 169 126 175 L120 181 L114 175 C108 169 100 169 94 175 L82 186 C73 194 62 189 62 176 Z" fill="#8492a3" mask="url(#uma-cor-cut)"/></svg>

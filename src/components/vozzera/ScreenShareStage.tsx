@@ -66,7 +66,7 @@ function FeaturedVideo({
       </span>
 
       {networkWarning && (
-        <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-amber-500/90 px-2 py-0.5 text-xs text-white">
+        <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-brand/90 px-2 py-0.5 text-xs text-brand-ink">
           {networkWarning}
         </span>
       )}

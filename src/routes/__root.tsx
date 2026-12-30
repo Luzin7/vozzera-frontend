@@ -18,6 +18,7 @@ import { API_BASE } from "@/lib/vozzera/api";
 import { wsUrlFrom } from "@/lib/vozzera/api-url";
 import { imgSrcSources } from "@/lib/vozzera/csp";
 import { APP_THEME_COLOR } from "@/lib/vozzera/pwa";
+import { THEME_BOOT_SCRIPT } from "@/lib/vozzera/theme";
 import { usePwaRuntime } from "@/lib/vozzera/use-pwa-runtime";
 import appCss from "../styles.css?url";
 
@@ -141,10 +142,11 @@ const cspContent = [
 
 function RootShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
         <meta httpEquiv="Content-Security-Policy" content={cspContent} />
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>
         {children}

@@ -567,11 +567,11 @@ export const MessageList = memo(function MessageList({
                     ref={unreadMarkerRef}
                     role="separator"
                     aria-label="Mensagens não lidas"
-                    className="flex items-center gap-3 py-4 text-xs font-medium text-amber"
+                    className="flex items-center gap-3 py-4 text-xs font-medium text-brand"
                   >
-                    <span className="h-px flex-1 bg-amber/60" />
+                    <span className="h-px flex-1 bg-brand/60" />
                     <span>Não lidas desde a sua última visita</span>
-                    <span className="h-px flex-1 bg-amber/60" />
+                    <span className="h-px flex-1 bg-brand/60" />
                   </li>
                 )}
                 <MessageItem
@@ -604,7 +604,7 @@ export const MessageList = memo(function MessageList({
         <button
           type="button"
           onClick={scrollToBottom}
-          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-amber px-3.5 py-2 text-sm font-medium text-amber-ink shadow-float"
+          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-brand px-3.5 py-2 text-sm font-medium text-brand-ink shadow-float"
         >
           Ir para a última mensagem
         </button>
