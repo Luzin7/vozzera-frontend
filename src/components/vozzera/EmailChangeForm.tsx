@@ -55,12 +55,14 @@ export function EmailChangeForm({ onSubmit }: Readonly<Props>) {
       </div>
 
       {saved && (
-        <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <p className="rounded-nested bg-muted px-3 py-2 text-sm text-muted-foreground">
           Email atualizado.
         </p>
       )}
       {error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+        <p className="rounded-nested bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
       )}
 
       <Button type="submit" className="w-full" disabled={busy}>

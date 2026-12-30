@@ -141,13 +141,13 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
         {displayNotice && (
           <p
             role="status"
-            className="mb-4 rounded-[14px] bg-raised px-3 py-2 text-center text-sm text-ink2"
+            className="mb-4 rounded-nested bg-raised px-3 py-2 text-center text-sm text-ink2"
           >
             {displayNotice}
           </p>
         )}
 
-        <div className="rounded-[22px] bg-panel p-6 shadow-card">
+        <div className="rounded-dialog bg-panel p-6 shadow-card">
           {mode === "forgot" ? (
             <ForgotPasswordForm onBack={() => changeMode("login")} />
           ) : (
@@ -240,7 +240,7 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
                 )}
 
                 {error && (
-                  <p className="rounded-[14px] bg-danger-soft px-3 py-2 text-sm text-danger">
+                  <p className="rounded-nested bg-danger-soft px-3 py-2 text-sm text-danger">
                     {error}
                   </p>
                 )}

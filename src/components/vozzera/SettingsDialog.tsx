@@ -171,7 +171,7 @@ export function SettingsDialog({
         onEscapeKeyDown={(event) => {
           if (capturingPushToTalkKeyRef.current) event.preventDefault();
         }}
-        className="flex h-[min(660px,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-[22px] bg-panel p-0 shadow-float sm:flex-row [&>button]:hidden"
+        className="flex h-[min(660px,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-dialog bg-panel p-0 shadow-float sm:flex-row [&>button]:hidden"
       >
         <div className="shrink-0 bg-console pr-12 sm:w-44 sm:pr-0">
           <nav className="flex gap-1 overflow-x-auto p-2 sm:flex-col sm:overflow-x-visible">
@@ -181,7 +181,7 @@ export function SettingsDialog({
                 type="button"
                 aria-current={section === id ? "page" : undefined}
                 onClick={() => setSelectedSection(id)}
-                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[12px] px-2 py-1.5 text-sm transition-colors ${
+                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-nested px-2 py-1.5 text-sm transition-colors ${
                   section === id
                     ? "bg-raised font-medium text-brand shadow-sheen"
                     : "text-ink2 hover:bg-hover hover:text-ink1"
@@ -223,7 +223,7 @@ export function SettingsDialog({
                 onPushToTalkKeyChange={onPushToTalkKeyChange}
                 onPushToTalkCaptureChange={setCapturingPushToTalkKey}
               />
-              <div className="mt-5 flex items-center justify-between gap-2 rounded-[14px] bg-console/60 p-4">
+              <div className="mt-5 flex items-center justify-between gap-2 rounded-nested bg-console/60 p-4">
                 <div>
                   <Label htmlFor="sound-toggle">Som ao receber mensagem com a aba escondida</Label>
                   <p className="mt-0.5 text-xs text-muted-foreground">

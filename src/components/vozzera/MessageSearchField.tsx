@@ -40,7 +40,7 @@ export function MessageSearchField({
             type="button"
             onClick={onClear}
             aria-label="Limpar busca"
-            className="absolute right-0 flex h-9 w-7 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="absolute right-0 flex h-9 w-7 items-center justify-center rounded-r-control text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </button>

@@ -53,7 +53,7 @@ export function VoiceMiniWindow({
             <li
               key={identity}
               title={isAway ? AWAY_TOOLTIP_TEXT : undefined}
-              className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${
+              className={`flex items-center gap-2 rounded-nested px-2 py-1.5 text-sm ${
                 isAway ? "opacity-50" : ""
               }`}
             >

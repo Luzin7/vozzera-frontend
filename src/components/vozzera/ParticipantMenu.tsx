@@ -12,10 +12,10 @@ import { useIsSpeaking } from "@/lib/vozzera/speaking-store";
 import { participantStatusLabelFor } from "@/lib/vozzera/voice";
 
 const ROW_TRIGGER_CLASS =
-  "group/volume flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 pr-1.5 text-left transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-0";
+  "group/volume flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-nested py-0.5 pr-1.5 text-left transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-0";
 
 const PROFILE_ACTION_CLASS =
-  "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-9";
+  "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-2 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-9";
 
 type Props = {
   name: string;
@@ -65,7 +65,7 @@ function VolumeControl({
           type="button"
           onClick={onToggleMute}
           aria-label={muted ? `Ativar ${label.toLowerCase()}` : `Silenciar ${label.toLowerCase()}`}
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-control transition-colors ${
             muted
               ? "text-destructive hover:bg-destructive/10"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -162,7 +162,7 @@ export function ParticipantMenu({
         >
           <div className="flex items-center gap-3 p-3.5">
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-semibold ${avatarColorClass(name)}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[calc(var(--radius-panel)-0.5rem)] font-mono text-sm font-semibold ${avatarColorClass(name)}`}
             >
               {initials(name)}
             </span>

@@ -80,7 +80,7 @@ function StageSurface({ participant }: Readonly<{ participant: StageParticipant 
     <ProfileAvatar
       username={participant.username ?? participant.name}
       avatarURL={participant.avatarURL}
-      className="h-20 w-20 rounded-2xl text-xl"
+      className="h-20 w-20 rounded-[calc(var(--radius-panel)-0.5rem)] text-xl"
     />
   );
 }
@@ -99,7 +99,7 @@ function RailParticipant({
   const camera = useCameraState(participant.identity);
   return (
     <div
-      className={`relative flex h-20 aspect-video shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border bg-card ${selected ? "border-primary" : "border-border"}`}
+      className={`relative flex h-20 aspect-video shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-panel border bg-card ${selected ? "border-primary" : "border-border"}`}
     >
       <button
         type="button"
@@ -119,11 +119,11 @@ function RailParticipant({
           <ProfileAvatar
             username={participant.username ?? participant.name}
             avatarURL={participant.avatarURL}
-            className="h-10 w-10 rounded-xl text-xs"
+            className="h-10 w-10 rounded-[calc(var(--radius-panel)-0.5rem)] text-xs"
           />
         )}
       </button>
-      <span className="absolute bottom-1 left-1 z-20 max-w-[calc(100%-0.5rem)] truncate rounded bg-background/80 px-1 text-xs">
+      <span className="absolute bottom-1 left-1 z-20 max-w-[calc(100%-0.5rem)] truncate rounded-nested bg-background/80 px-1 text-xs">
         {participant.name}
       </span>
       {participant.cameraOn && (
@@ -133,13 +133,13 @@ function RailParticipant({
               ? "Sua câmera está ligada"
               : `${participant.name} está com a câmera ligada`
           }
-          className="absolute right-1 top-1 z-20 h-4 w-4 rounded bg-background/80 p-0.5 text-primary"
+          className="absolute right-1 top-1 z-20 h-4 w-4 rounded-full bg-background/80 p-0.5 text-primary"
         />
       )}
       <StageParticipantMenu
         participant={participant}
         actions={actions}
-        triggerClassName="group/volume absolute bottom-1 right-1 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        triggerClassName="group/volume absolute bottom-1 right-1 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-nested bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
     </div>
   );
@@ -199,9 +199,9 @@ export function CameraStage({
 
   return (
     <div className="flex w-full min-w-0 shrink-0 flex-col">
-      <div className="relative mx-3 mt-3 flex aspect-[4/3] max-h-[38dvh] items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
+      <div className="relative mx-3 mt-3 flex aspect-[4/3] max-h-[38dvh] items-center justify-center overflow-hidden rounded-panel border border-border bg-card">
         <StageSurface participant={selected} />
-        <span className="absolute bottom-2 left-2 z-20 flex items-center gap-1 rounded bg-background/80 px-2 py-1 text-xs">
+        <span className="absolute bottom-2 left-2 z-20 flex items-center gap-1 rounded-[calc(var(--radius-panel)-0.5rem)] bg-background/80 px-2 py-1 text-xs">
           {selected.name}
           {selected.cameraOn && (
             <Video
@@ -217,7 +217,7 @@ export function CameraStage({
         <StageParticipantMenu
           participant={selected}
           actions={menuActions}
-          triggerClassName="group/volume absolute bottom-2 right-2 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          triggerClassName="group/volume absolute bottom-2 right-2 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-[calc(var(--radius-panel)-0.5rem)] bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         {!cameraOn && selected.isLocal && (
           <Camera className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" />

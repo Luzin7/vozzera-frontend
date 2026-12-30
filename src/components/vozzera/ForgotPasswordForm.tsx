@@ -70,7 +70,9 @@ export function ForgotPasswordForm({ onBack }: Readonly<{ onBack: () => void }>)
         </div>
 
         {error && (
-          <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+          <p className="rounded-nested bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {error}
+          </p>
         )}
 
         <Button type="submit" className="w-full" disabled={busy}>

@@ -43,7 +43,7 @@ export function WhatsNewDialog({ open, releases, onDismiss }: Readonly<Props>) {
         if (!next) onDismiss();
       }}
     >
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col rounded-lg motion-reduce:duration-0 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col rounded-dialog motion-reduce:duration-0 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
         <DialogHeader>
           <DialogTitle>Tem coisa nova no Vozzera</DialogTitle>
           <DialogDescription>{describeReleases(releases)}</DialogDescription>

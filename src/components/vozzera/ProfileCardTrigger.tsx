@@ -25,10 +25,10 @@ const TRIGGER_CLASS =
   "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const CARD_POPOVER_CLASS =
-  "max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto rounded-xl p-0";
+  "max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto rounded-panel p-0";
 
 const CARD_SHEET_CLASS =
-  "max-h-[85dvh] gap-0 overflow-y-auto rounded-t-xl bg-popover p-0 pb-[env(safe-area-inset-bottom)] text-popover-foreground [&>button]:hidden";
+  "max-h-[85dvh] gap-0 overflow-y-auto rounded-t-dialog bg-popover p-0 pb-[env(safe-area-inset-bottom)] text-popover-foreground [&>button]:hidden";
 
 type AnchoredProps = {
   userId: string;

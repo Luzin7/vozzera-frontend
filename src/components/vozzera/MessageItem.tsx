@@ -154,7 +154,7 @@ function MessageActions({
             size="icon"
             className="group/action h-11 w-11 text-muted-foreground hover:bg-transparent"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md group-hover/action:bg-muted">
+            <span className="flex h-7 w-7 items-center justify-center rounded-control group-hover/action:bg-muted">
               <MoreHorizontal className="h-4 w-4" />
             </span>
             <span className="sr-only">Ações da mensagem</span>
@@ -229,7 +229,7 @@ function DesktopMessageActions({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute right-1 top-1 z-20 hidden select-none gap-1 rounded-[12px] bg-panel/95 p-0.5 opacity-0 shadow-sheen backdrop-blur-sm transition-opacity md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100 md:group-focus-within:pointer-events-auto md:focus-within:opacity-100",
+        "pointer-events-none absolute right-1 top-1 z-20 hidden select-none gap-1 rounded-nested bg-panel/95 p-0.5 opacity-0 shadow-sheen backdrop-blur-sm transition-opacity md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100 md:group-focus-within:pointer-events-auto md:focus-within:opacity-100",
         pickerOpen && "md:pointer-events-auto md:opacity-100",
       )}
     >
@@ -237,13 +237,13 @@ function DesktopMessageActions({
         <ReactionPicker
           onSelect={onReact}
           onOpenChange={onPickerOpenChange}
-          triggerClassName="h-7 w-7 rounded-[10px] bg-transparent text-ink2 hover:bg-raised hover:text-ink1"
+          triggerClassName="h-7 w-7 rounded-control bg-transparent text-ink2 hover:bg-raised hover:text-ink1"
         />
       )}
       {canReply && (
         <Button
           variant="ghost"
-          className="h-7 w-7 rounded-[10px] p-0 text-ink2 hover:bg-raised hover:text-ink1 [&_svg]:size-4"
+          className="h-7 w-7 rounded-control p-0 text-ink2 hover:bg-raised hover:text-ink1 [&_svg]:size-4"
           onClick={onReply}
         >
           <Reply />
@@ -253,7 +253,7 @@ function DesktopMessageActions({
       {isOwnMessage && (
         <Button
           variant="ghost"
-          className="h-7 w-7 rounded-[10px] p-0 text-ink2 hover:bg-raised hover:text-ink1 [&_svg]:size-4"
+          className="h-7 w-7 rounded-control p-0 text-ink2 hover:bg-raised hover:text-ink1 [&_svg]:size-4"
           onClick={onEdit}
         >
           <Pen />
@@ -263,7 +263,7 @@ function DesktopMessageActions({
       {canDeleteMessage && (
         <Button
           variant="ghost"
-          className="h-7 w-7 rounded-[10px] p-0 text-ink2 hover:bg-danger-soft hover:text-danger [&_svg]:size-4"
+          className="h-7 w-7 rounded-control p-0 text-ink2 hover:bg-danger-soft hover:text-danger [&_svg]:size-4"
           onClick={onDelete}
         >
           <Trash2 />
@@ -328,13 +328,13 @@ export const MessageItem = memo(function MessageItem({
       data-message-id={message.id}
       tabIndex={-1}
       className={cn(
-        "rounded-[12px] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        "rounded-panel transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         !grouped && "pt-4",
         !isLast && "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]",
         highlighted && "bg-primary/10 ring-1 ring-primary/50",
       )}
     >
-      <div className="group relative flex gap-3 rounded-[12px] px-1 py-0.5 transition-colors hover:z-10 hover:bg-hover/70 sm:gap-4 sm:px-2">
+      <div className="group relative flex gap-3 rounded-panel px-1 py-0.5 transition-colors hover:z-10 hover:bg-hover/70 sm:gap-4 sm:px-2">
         <div className="w-10 shrink-0">
           {grouped ? (
             <time
@@ -350,12 +350,12 @@ export const MessageItem = memo(function MessageItem({
               username={message.username}
               displayName={message.displayName}
               pointerOnly
-              className="block rounded-[12px] transition-opacity hover:opacity-80 motion-reduce:transition-none"
+              className="block rounded-[calc(var(--radius-panel)-0.5rem)] transition-opacity hover:opacity-80 motion-reduce:transition-none"
             >
               <ProfileAvatar
                 username={message.username}
                 avatarURL={message.avatarURL}
-                className="h-10 w-10 rounded-[12px] text-sm"
+                className="h-10 w-10 rounded-[calc(var(--radius-panel)-0.5rem)] text-sm"
               />
             </ProfileCardTrigger>
           )}
@@ -401,7 +401,7 @@ export const MessageItem = memo(function MessageItem({
           {replyTo && (
             <div
               className={cn(
-                "relative mb-1 flex min-w-0 max-w-full items-center gap-1.5 rounded-[10px] text-xs",
+                "relative mb-1 flex min-w-0 max-w-full items-center gap-1.5 rounded-control text-xs",
                 canJump &&
                   "-mx-1 px-1 py-0.5 transition-colors hover:bg-hover/80 motion-reduce:transition-none",
               )}
@@ -411,7 +411,7 @@ export const MessageItem = memo(function MessageItem({
                   type="button"
                   aria-label={`Ir para mensagem de @${replyTo.username}`}
                   onClick={() => onJumpToMessage(replyTo.id)}
-                  className="absolute inset-0 cursor-pointer rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute inset-0 cursor-pointer rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               )}
               <CornerUpLeft
@@ -463,7 +463,7 @@ export const MessageItem = memo(function MessageItem({
                         aria-label={`${reaction.emoji} ${reaction.count}${reacted ? ", você reagiu" : ""}`}
                         onClick={() => onToggleReaction?.(message, reaction.emoji)}
                         className={cn(
-                          "inline-flex h-6 cursor-pointer items-center gap-1 rounded-[10px] px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none",
+                          "inline-flex h-6 cursor-pointer items-center gap-1 rounded-control px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none",
                           reacted
                             ? "bg-brand-soft text-brand shadow-sheen hover:bg-brand-soft/80"
                             : "bg-panel text-ink2 shadow-sheen hover:bg-raised hover:text-ink1",
@@ -478,7 +478,7 @@ export const MessageItem = memo(function MessageItem({
                     <ReactionPicker
                       align="start"
                       onSelect={(emoji) => onToggleReaction(message, emoji)}
-                      triggerClassName="h-6 w-6 rounded-[10px] bg-transparent text-ink3 opacity-0 transition-opacity hover:bg-raised hover:text-ink1 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-70 [&_svg]:size-3.5"
+                      triggerClassName="h-6 w-6 rounded-control bg-transparent text-ink3 opacity-0 transition-opacity hover:bg-raised hover:text-ink1 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-70 [&_svg]:size-3.5"
                     />
                   )}
                 </fieldset>

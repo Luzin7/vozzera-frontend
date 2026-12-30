@@ -8,7 +8,7 @@ type MessageImageProps = Readonly<{
 
 export function ImageUnavailableNotice() {
   return (
-    <p className="rounded-md border border-border bg-muted px-4 py-3 text-sm">
+    <p className="rounded-nested border border-border bg-muted px-4 py-3 text-sm">
       Imagem indisponível.
     </p>
   );
@@ -23,7 +23,7 @@ export function MessageImage({ attachment, onOpen }: MessageImageProps) {
     <button
       type="button"
       aria-label="Ver imagem"
-      className="inline-block max-w-full cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="inline-block max-w-full cursor-zoom-in rounded-nested focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       onClick={(event) => onOpen(event.currentTarget)}
     >
       <img
@@ -33,7 +33,7 @@ export function MessageImage({ attachment, onOpen }: MessageImageProps) {
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
-        className="max-h-64 max-w-full rounded-md object-contain"
+        className="max-h-64 max-w-full rounded-nested object-contain"
         onLoad={image.handleLoad}
         onError={image.handleError}
       />

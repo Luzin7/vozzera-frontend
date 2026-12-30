@@ -828,7 +828,7 @@ function Index() {
               <header className="flex h-14 w-full shrink-0 items-center gap-2 border-b border-border px-2 sm:px-4">
                 <button
                   type="button"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
                   onClick={() => setSidebarOpen(true)}
                   aria-label="Abrir menu de salas"
                   aria-expanded={sidebarOpen}
@@ -875,7 +875,7 @@ function Index() {
                   {voice.cameraOn && !visibleVoiceRoom && (
                     <button
                       type="button"
-                      className="flex h-11 w-11 items-center justify-center rounded-md text-primary md:hidden"
+                      className="flex h-11 w-11 items-center justify-center rounded-control text-primary md:hidden"
                       onClick={() => void voice.toggleCamera()}
                       aria-label="Câmera ligada. Desligar câmera"
                     >
@@ -886,7 +886,7 @@ function Index() {
                     <button
                       type="button"
                       className={cn(
-                        "relative flex h-11 w-11 items-center justify-center rounded-md hover:bg-muted hover:text-foreground",
+                        "relative flex h-11 w-11 items-center justify-center rounded-control hover:bg-muted hover:text-foreground",
                         voiceChatOpen || voiceUnread > 0 ? "text-primary" : "text-muted-foreground",
                       )}
                       onClick={() => handleOpenVoiceChat(visibleVoiceRoom)}
@@ -916,7 +916,7 @@ function Index() {
                   )}
                   <button
                     type="button"
-                    className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:flex"
+                    className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground md:flex"
                     onClick={() => setPaletteOpen(true)}
                     aria-label="Abrir paleta de comandos"
                     aria-keyshortcuts="Control+K Meta+K"
@@ -925,7 +925,7 @@ function Index() {
                   </button>
                   {activeRoom && !visibleVoiceRoom && (
                     <button
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={() => void toggleNotifications()}
                       aria-label={
                         notificationsEnabled
@@ -956,7 +956,7 @@ function Index() {
                     type="button"
                     onClick={dismissBanner}
                     aria-label="Fechar aviso"
-                    className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                    className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-foreground/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>

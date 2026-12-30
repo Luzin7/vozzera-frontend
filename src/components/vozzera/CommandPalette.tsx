@@ -136,7 +136,7 @@ export function CommandPalette({
                 key={action.id}
                 value={commandActionSearchValue(action)}
                 onSelect={() => runAction(action)}
-                className="rounded-[12px]"
+                className="rounded-nested"
               >
                 <span className="min-w-0 flex-1 truncate">{action.label}</span>
                 <span className="shrink-0 font-mono text-xs tabular-nums text-ink3">
