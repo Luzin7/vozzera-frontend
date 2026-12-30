@@ -849,7 +849,7 @@ function Index() {
                       <ProfileAvatar
                         username={activeDM.peer.username}
                         avatarURL={activeDM.peer.avatar_url}
-                        className="h-6 w-6 shrink-0 rounded-control text-[10px]"
+                        className="h-6 w-6 shrink-0 rounded-[calc(var(--radius-nested)-0.25rem)] text-[10px]"
                       />
                       <span className="min-w-0 truncate">{dmPeerDisplayName(activeDM.peer)}</span>
                       {dmPeerDisplayName(activeDM.peer) !== activeDM.peer.username && (

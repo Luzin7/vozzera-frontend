@@ -54,7 +54,7 @@ export function ProfileCard({
   children,
 }: Readonly<Props>) {
   return (
-    <div className="text-left">
+    <div className="bg-panel text-left">
       <div className="h-14 bg-muted">
         <div data-profile-cover className={cn("h-full opacity-40", avatarColorClass(username))} />
       </div>
