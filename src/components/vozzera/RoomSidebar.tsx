@@ -1,5 +1,4 @@
 import {
-  ChevronRight,
   Hash,
   Loader2,
   Lock,
@@ -610,9 +609,7 @@ export const RoomSidebar = memo(function RoomSidebar({
 
         {dms.length > 0 && onSelectDM && (
           <section>
-            <h2 className="px-2 py-1 text-xs font-medium text-muted-foreground">
-              Mensagens diretas
-            </h2>
+            <h2 className="px-2 py-1 text-xs font-medium text-ink3">Mensagens diretas</h2>
             {dms.map((dm) => {
               const dmKey = dmKeyFor(dm.id);
               const dmUnread = unread[dmKey] ?? 0;
@@ -627,8 +624,8 @@ export const RoomSidebar = memo(function RoomSidebar({
                     onClick={() => onSelectDM(dm)}
                     className={`flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-nested py-1 pl-2 pr-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 ${
                       isSelected
-                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                        ? "bg-raised font-medium text-ink1 shadow-sheen"
+                        : "text-ink2 hover:bg-hover hover:text-ink1"
                     }`}
                   >
                     <ProfileAvatar
@@ -639,22 +636,17 @@ export const RoomSidebar = memo(function RoomSidebar({
                     <span
                       className={
                         dmUnread > 0
-                          ? "min-w-0 flex-1 truncate text-left font-medium text-sidebar-foreground"
+                          ? "min-w-0 flex-1 truncate text-left font-medium text-ink1"
                           : "min-w-0 flex-1 truncate text-left"
                       }
                     >
                       {peerName}
                     </span>
                     {dmUnread > 0 ? (
-                      <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-mono text-xs font-medium leading-none tabular-nums text-primary-foreground">
+                      <span className="ml-auto shrink-0 rounded-full bg-brand px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tabular-nums text-brand-ink">
                         {dmUnread}
                       </span>
-                    ) : (
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-3.5! shrink-0 opacity-40 transition-opacity group-hover:opacity-80"
-                      />
-                    )}
+                    ) : null}
                   </Button>
                 </div>
               );

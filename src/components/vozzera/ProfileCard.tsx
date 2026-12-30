@@ -9,7 +9,7 @@ type AvatarProps = { src: string; username: string; alt?: string; className?: st
 
 export function ProfileCardAvatar({ src, username, alt = "", className }: Readonly<AvatarProps>) {
   const [failedSrc, setFailedSrc] = useState("");
-  const shape = cn("h-14 w-14 shrink-0 rounded-2xl", className);
+  const shape = cn("h-14 w-14 shrink-0 rounded-panel", className);
   if (src && src !== failedSrc)
     return (
       <img
@@ -54,7 +54,7 @@ export function ProfileCard({
   children,
 }: Readonly<Props>) {
   return (
-    <div className="text-left">
+    <div className="bg-panel text-left">
       <div className="h-14 bg-muted">
         <div data-profile-cover className={cn("h-full opacity-40", avatarColorClass(username))} />
       </div>
@@ -62,22 +62,24 @@ export function ProfileCard({
         <ProfileCardAvatar
           src={avatarSrc}
           username={username}
-          className="relative -mt-7 border-4 border-popover"
+          className="relative -mt-7 ring-4 ring-panel"
         />
-        <p className="mt-2 break-words font-semibold leading-snug">{displayName || username}</p>
-        <p className="break-words text-sm text-muted-foreground">@{username}</p>
+        <p className="mt-2 break-words font-medium leading-snug text-ink1">
+          {displayName || username}
+        </p>
+        <p className="break-words text-sm text-ink3">@{username}</p>
         {children}
         {statusText && (
-          <p className="mt-3 w-fit max-w-full break-words rounded-md bg-muted px-2 py-1 text-xs">
+          <p className="mt-3 w-fit max-w-full break-words rounded-control bg-raised px-2.5 py-1 text-xs text-ink2">
             {statusText}
           </p>
         )}
-        {bio && <p className="mt-3 whitespace-pre-wrap break-words text-sm">{bio}</p>}
+        {bio && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-ink1">{bio}</p>}
         {canMessage && onSendMessage && (
           <Button
             type="button"
             variant="secondary"
-            className="mt-4 h-11 w-full gap-2 font-medium sm:h-9"
+            className="mt-4 h-11 w-full gap-2 rounded-control font-medium sm:h-9"
             onClick={onSendMessage}
           >
             <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />

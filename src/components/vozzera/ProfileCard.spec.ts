@@ -50,7 +50,7 @@ describe("ProfileCard", () => {
   it("shows the initials in a rounded square without a photo", () => {
     render(createElement(ProfileCard, { username: "carol" }));
 
-    expect(screen.getByText("CA").className).toContain("rounded-2xl");
+    expect(screen.getByText("CA").className).toContain("rounded-panel");
   });
 
   it("shows the photo in a rounded square", () => {
@@ -61,7 +61,7 @@ describe("ProfileCard", () => {
     const photo = view.container.querySelector("img");
 
     expect(photo?.getAttribute("src")).toBe("blob:preview");
-    expect(photo?.className).toContain("rounded-2xl");
+    expect(photo?.className).toContain("rounded-panel");
   });
 
   it("falls back to the initials when the photo fails to load", () => {

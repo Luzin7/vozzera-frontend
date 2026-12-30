@@ -29,6 +29,7 @@ import { MessageList } from "@/components/vozzera/MessageList";
 import { MessageSearchField } from "@/components/vozzera/MessageSearchField";
 import { NoRoomsState } from "@/components/vozzera/NoRoomsState";
 import { NotificationsNudge } from "@/components/vozzera/NotificationsNudge";
+import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
 import { RoomSettingsView } from "@/components/vozzera/RoomSettingsView";
 import { RoomSidebar } from "@/components/vozzera/RoomSidebar";
 import { ServerUnavailableScreen } from "@/components/vozzera/ServerUnavailableScreen";
@@ -844,7 +845,19 @@ function Index() {
                       </span>
                     </>
                   ) : activeDM ? (
-                    <span className="min-w-0 truncate">{dmPeerDisplayName(activeDM.peer)}</span>
+                    <>
+                      <ProfileAvatar
+                        username={activeDM.peer.username}
+                        avatarURL={activeDM.peer.avatar_url}
+                        className="h-6 w-6 shrink-0 rounded-[calc(var(--radius-nested)-0.25rem)] text-[10px]"
+                      />
+                      <span className="min-w-0 truncate">{dmPeerDisplayName(activeDM.peer)}</span>
+                      {dmPeerDisplayName(activeDM.peer) !== activeDM.peer.username && (
+                        <span className="hidden min-w-0 truncate text-sm font-normal text-ink3 sm:inline">
+                          @{activeDM.peer.username}
+                        </span>
+                      )}
+                    </>
                   ) : activeRoom ? (
                     <>
                       <span
@@ -1072,7 +1085,7 @@ function Index() {
                     editLastRequest={editLastRequest}
                     searchQuery={searchQuery}
                     emptyTitle="Nenhuma mensagem ainda"
-                    emptyDescription=""
+                    emptyDescription={`Envie a primeira mensagem para @${activeDM.peer.username}`}
                   />
                   <MessageComposer
                     key={activeDmKey}
