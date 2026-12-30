@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ChevronDown,
   Video,
   VideoOff,
@@ -87,6 +88,7 @@ type Props = {
   mutedParticipants: Record<string, boolean>;
   deafenedParticipants: Record<string, boolean>;
   screenShareEnabled: boolean;
+  screenShareEchoWarning?: string | null | undefined;
   screenShareHealth: ScreenShareHealth;
   screenShares: ScreenShare[];
   liveShares: LiveShare[];
@@ -148,6 +150,7 @@ export function VoiceCallView({
   mutedParticipants,
   deafenedParticipants,
   screenShareEnabled,
+  screenShareEchoWarning = null,
   screenShareHealth,
   screenShares,
   liveShares,
@@ -465,6 +468,12 @@ export function VoiceCallView({
         {cameraMessage && (
           <output className="border-t border-border px-4 py-2 text-center text-xs text-muted-foreground">
             {cameraMessage}
+          </output>
+        )}
+        {screenShareEnabled && screenShareEchoWarning && (
+          <output className="flex shrink-0 items-center justify-center gap-2 bg-primary/10 px-4 py-2 text-xs font-normal text-foreground">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>{screenShareEchoWarning}</span>
           </output>
         )}
         {showHealth && (

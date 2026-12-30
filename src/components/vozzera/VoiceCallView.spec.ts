@@ -413,3 +413,23 @@ describe("VoiceCallView controls", () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("VoiceCallView screen share echo warning", () => {
+  const ECHO_WARNING =
+    "O áudio da chamada pode dar eco neste compartilhamento. Para evitar, compartilhe uma aba específica em vez da tela inteira.";
+
+  it("shows the echo warning inside an output element while actively sharing when provided", () => {
+    renderView(makeProps({ screenShareEnabled: true, screenShareEchoWarning: ECHO_WARNING }));
+    const warning = screen.getByText(ECHO_WARNING);
+    expect(warning.closest("output")?.textContent).toBe(ECHO_WARNING);
+  });
+
+  it("hides the echo warning when not sharing or when warning is null", () => {
+    renderView(makeProps({ screenShareEnabled: false, screenShareEchoWarning: ECHO_WARNING }));
+    expect(screen.queryByText(ECHO_WARNING)).toBeNull();
+
+    cleanup();
+    renderView(makeProps({ screenShareEnabled: true, screenShareEchoWarning: null }));
+    expect(screen.queryByText(ECHO_WARNING)).toBeNull();
+  });
+});
