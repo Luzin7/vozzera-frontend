@@ -16,7 +16,13 @@ import type { SocketHeartbeat, TypingAction } from "@/lib/vozzera/chat";
 import { createAwayIntentTracker } from "@/lib/vozzera/away-intent";
 import type { AwayCommand, AwayIntent } from "@/lib/vozzera/away-intent";
 import type { InboundEvent, OutboundEvent, VoiceLeave } from "@/lib/vozzera/types";
-import { awayFrame, inboundFrame, voiceLeaveFrame } from "@/lib/vozzera/ws-schema";
+import {
+  awayFrame,
+  dmMessageFrame,
+  dmTypingFrame,
+  inboundFrame,
+  voiceLeaveFrame,
+} from "@/lib/vozzera/ws-schema";
 
 export type SocketStatus = "connecting" | "open" | "closed";
 
@@ -234,12 +240,25 @@ export function useSocket({
     [rawSend],
   );
 
+  const sendDMMessage = useCallback(
+    (dmId: string, content: string, replyToMessageId?: string, attachmentIds?: string[]) => {
+      rawSend(dmMessageFrame(dmId, content, replyToMessageId, attachmentIds));
+    },
+    [rawSend],
+  );
+
   const sendTyping = useCallback((roomId: string, action: TypingAction) => {
     const socket = socketRef.current;
     if (socket?.readyState !== WebSocket.OPEN) return;
     socket.send(
       JSON.stringify(inboundFrame(action === "start" ? "typing.start" : "typing.stop", roomId)),
     );
+  }, []);
+
+  const sendDMTyping = useCallback((dmId: string, action: TypingAction) => {
+    const socket = socketRef.current;
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify(dmTypingFrame(dmId, action)));
   }, []);
 
   const sendVoiceLeave = useCallback((leave: VoiceLeave) => {
@@ -275,7 +294,9 @@ export function useSocket({
     unsubscribeRoom,
     resubscribeRoom,
     sendMessage,
+    sendDMMessage,
     sendTyping,
+    sendDMTyping,
     sendVoiceLeave,
   };
 }

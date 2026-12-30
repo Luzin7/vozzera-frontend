@@ -60,6 +60,7 @@ export const MessageList = memo(function MessageList({
   canModerateMessages,
   currentUserId = null,
   onDelete,
+  onUpdateMessage,
   onReply,
   onToggleReaction,
   onRoomClick,
@@ -72,6 +73,8 @@ export const MessageList = memo(function MessageList({
   onLoadOlder,
   searchQuery = "",
   showEmptyMascot = true,
+  emptyTitle,
+  emptyDescription,
 }: Readonly<{
   messages: ChatMessage[];
   loading: boolean;
@@ -81,6 +84,8 @@ export const MessageList = memo(function MessageList({
   canModerateMessages: boolean;
   currentUserId?: string | null | undefined;
   onDelete: (message: ChatMessage) => void;
+  onUpdateMessage?:
+    ((roomId: string, messageId: string, content: string) => Promise<unknown>) | undefined;
   onReply?: (message: ChatMessage) => void;
   onToggleReaction?: ((roomId: string, messageId: string, emoji: string) => void) | undefined;
   onRoomClick: ((roomName: string) => void) | undefined;
@@ -93,6 +98,8 @@ export const MessageList = memo(function MessageList({
   onLoadOlder?: ((roomId: string) => Promise<void> | void) | undefined;
   searchQuery?: string;
   showEmptyMascot?: boolean;
+  emptyTitle?: string | undefined;
+  emptyDescription?: string | undefined;
 }>) {
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -385,7 +392,7 @@ export const MessageList = memo(function MessageList({
       savingEditRef.current = true;
 
       try {
-        await updateMessage(roomId, messageId, content);
+        await (onUpdateMessage ?? updateMessage)(roomId, messageId, content);
 
         closeEditing(messageId);
       } catch (error) {
@@ -397,7 +404,7 @@ export const MessageList = memo(function MessageList({
         savingEditRef.current = false;
       }
     },
-    [closeEditing, roomId],
+    [closeEditing, onUpdateMessage, roomId],
   );
 
   const handleSaveEdit = useCallback(
@@ -477,8 +484,14 @@ export const MessageList = memo(function MessageList({
         <div className="flex flex-1 items-center justify-center px-6 text-center">
           <div>
             {showEmptyMascot && <FantasmaMascot variant="oi" size={48} className="mx-auto mb-3" />}
-            <p className="text-base font-medium text-ink1">Silêncio absoluto em #{roomName}</p>
-            <p className="mt-1 text-[15px] text-ink2">Manda a primeira mensagem.</p>
+            <p className="text-base font-medium text-ink1">
+              {emptyTitle ?? `Silêncio absoluto em #${roomName}`}
+            </p>
+            {(emptyDescription ?? "Manda a primeira mensagem.") && (
+              <p className="mt-1 text-[15px] text-ink2">
+                {emptyDescription ?? "Manda a primeira mensagem."}
+              </p>
+            )}
           </div>
         </div>
         <TypingIndicator text={typingText} />

@@ -8,14 +8,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addReaction,
   ApiError,
+  createOrGetDM,
   getCurrentUser,
   getPresence,
   getUserProfile,
+  listDMMessages,
+  listDMs,
   listMessages,
   listRooms,
   logout as logoutApi,
   removeReaction,
 } from "@/lib/vozzera/api";
+import { dmKeyFor } from "@/lib/vozzera/dm";
 import { isPushSupported, syncPushSubscription, unsubscribePush } from "@/lib/vozzera/push";
 import { showLocalNotification } from "@/lib/vozzera/notifications";
 import type { MessagesPage } from "@/lib/vozzera/api";
@@ -44,7 +48,9 @@ const socket = vi.hoisted(() => ({
     unsubscribeRoom: vi.fn(),
     resubscribeRoom: vi.fn(),
     sendMessage: vi.fn(),
+    sendDMMessage: vi.fn(),
     sendTyping: vi.fn(),
+    sendDMTyping: vi.fn(),
     sendVoiceLeave: vi.fn(),
     setAwayIntent: vi.fn(),
     dropAwayIntent: vi.fn(),
@@ -73,6 +79,9 @@ vi.mock("@/lib/vozzera/api", async (importOriginal) => {
   return {
     ...actual,
     listRooms: vi.fn(),
+    listDMs: vi.fn(),
+    listDMMessages: vi.fn(),
+    createOrGetDM: vi.fn(),
     getCurrentUser: vi.fn(),
     getPresence: vi.fn(),
     getUserProfile: vi.fn(),
@@ -200,6 +209,8 @@ const reconnect = (view: { rerender: () => void }) => {
 beforeEach(() => {
   socket.status = "connecting";
   vi.mocked(listRooms).mockResolvedValue([makeRoom()]);
+  vi.mocked(listDMs).mockResolvedValue([]);
+  vi.mocked(listDMMessages).mockResolvedValue(makePage());
   vi.mocked(getCurrentUser).mockResolvedValue(makeCurrentUser());
   vi.mocked(getPresence).mockResolvedValue(makePresence());
   vi.mocked(getUserProfile).mockRejectedValue(new TypeError("Failed to fetch"));
@@ -805,5 +816,105 @@ describe("useChat voice chat unread", () => {
 
     await act(async () => view.result.current.openRoom(voiceRoom));
     expect(view.result.current.unread[voiceRoom.id]).toBeUndefined();
+  });
+});
+
+describe("useChat direct messages", () => {
+  const DM_ID = "00000000-0000-4000-8000-000000000101";
+
+  it("upserts a DM row, increments unread on peer message, and clears unread on open", async () => {
+    const view = await openChat();
+
+    act(() => {
+      socket.receive({
+        type: "dm.message.created",
+        id: "00000000-0000-4000-8000-000000000901",
+        conversation_id: DM_ID,
+        user_id: CAROL_ID,
+        username: "carol",
+        display_name: "Carol",
+        avatar_url: "",
+        content: "oi no privado",
+        created_at: "2026-12-01T12:00:00Z",
+        reply_to: null,
+        reactions: [],
+        attachments: [],
+      });
+    });
+
+    const dmKey = dmKeyFor(DM_ID);
+    expect(view.result.current.dms).toHaveLength(1);
+    expect(view.result.current.dms[0]?.id).toBe(DM_ID);
+    expect(view.result.current.unread[dmKey]).toBe(1);
+    expect(view.result.current.messages[dmKey]?.[0]?.content).toBe("oi no privado");
+
+    await act(async () => {
+      await view.result.current.openDM(DM_ID);
+    });
+
+    expect(view.result.current.activeDmId).toBe(DM_ID);
+    expect(view.result.current.activeRoom).toBeNull();
+    expect(view.result.current.unread[dmKey] ?? 0).toBe(0);
+  });
+
+  it("keeps room and DM selection mutually exclusive and isolates drafts", async () => {
+    const conversation = {
+      id: DM_ID,
+      peer: { user_id: CAROL_ID, username: "carol", display_name: "Carol", avatar_url: "" },
+      last_message: null,
+      last_message_at: null,
+      created_at: "2026-12-01T10:00:00Z",
+    };
+    vi.mocked(createOrGetDM).mockResolvedValueOnce(conversation);
+    const view = await openChat();
+    const room = makeRoom();
+
+    view.result.current.drafts.set(room.id, "rascunho sala");
+    view.result.current.drafts.set(dmKeyFor(DM_ID), "rascunho dm");
+
+    await act(async () => {
+      await view.result.current.openOrCreateDM(CAROL_ID);
+    });
+    expect(view.result.current.activeDmId).toBe(DM_ID);
+    expect(view.result.current.activeRoom).toBeNull();
+    expect(view.result.current.drafts.get(room.id)).toBe("rascunho sala");
+    expect(view.result.current.drafts.get(dmKeyFor(DM_ID))).toBe("rascunho dm");
+
+    await act(async () => {
+      await view.result.current.openRoom(room);
+    });
+    expect(view.result.current.activeRoom?.id).toBe(room.id);
+    expect(view.result.current.activeDmId).toBeNull();
+  });
+
+  it("clears activeDmId on clearActiveDM so subsequent peer messages increment unread", async () => {
+    const view = await openChat();
+
+    await act(async () => {
+      await view.result.current.openDM(DM_ID);
+    });
+    expect(view.result.current.activeDmId).toBe(DM_ID);
+
+    act(() => view.result.current.clearActiveDM());
+    expect(view.result.current.activeDmId).toBeNull();
+
+    act(() => {
+      socket.receive({
+        type: "dm.message.created",
+        id: "00000000-0000-4000-8000-000000000902",
+        conversation_id: DM_ID,
+        user_id: CAROL_ID,
+        username: "carol",
+        display_name: "Carol",
+        avatar_url: "",
+        content: "ei",
+        created_at: "2026-12-01T12:05:00Z",
+        reply_to: null,
+        reactions: [],
+        attachments: [],
+      });
+    });
+
+    expect(view.result.current.unread[dmKeyFor(DM_ID)]).toBe(1);
   });
 });

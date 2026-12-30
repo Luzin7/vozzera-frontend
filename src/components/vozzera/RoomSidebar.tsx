@@ -1,4 +1,5 @@
 import {
+  ChevronRight,
   Hash,
   Loader2,
   Lock,
@@ -36,7 +37,8 @@ import { cn } from "@/lib/utils";
 import { labelWithShortcut } from "@/lib/vozzera/voice-shortcuts";
 import { nextRoomIndex, type VoicePresence } from "@/lib/vozzera/chat";
 import type { LiveProfiles } from "@/lib/vozzera/live-profiles";
-import type { Room } from "@/lib/vozzera/types";
+import { dmKeyFor, dmPeerDisplayName } from "@/lib/vozzera/dm";
+import type { DMConversation, Room } from "@/lib/vozzera/types";
 import type { SocketStatus } from "@/lib/vozzera/useSocket";
 import { useCanShareScreen } from "@/lib/vozzera/use-can-share-screen";
 import type { ScreenShare, VoiceStatus } from "@/lib/vozzera/useVoice";
@@ -47,9 +49,12 @@ type Props = {
   className?: string;
   loading?: boolean;
   rooms: Room[];
+  dms?: DMConversation[];
   activeRoomId: string | null;
+  activeDmId?: string | null;
   visibleVoiceRoomId: string | null;
   onSelectRoom: (room: Room) => void;
+  onSelectDM?: (dm: DMConversation) => void;
   onSelectVoiceRoom: (room: Room) => void;
   onCreateRoom: () => void;
   canManageRooms: boolean;
@@ -215,9 +220,12 @@ export const RoomSidebar = memo(function RoomSidebar({
   className,
   loading = false,
   rooms,
+  dms = [],
   activeRoomId,
+  activeDmId = null,
   visibleVoiceRoomId,
   onSelectRoom,
+  onSelectDM,
   onSelectVoiceRoom,
   onCreateRoom,
   canManageRooms,
@@ -599,6 +607,60 @@ export const RoomSidebar = memo(function RoomSidebar({
             );
           })}
         </section>
+
+        {dms.length > 0 && onSelectDM && (
+          <section>
+            <h2 className="px-2 py-1 text-xs font-medium text-muted-foreground">
+              Mensagens diretas
+            </h2>
+            {dms.map((dm) => {
+              const dmKey = dmKeyFor(dm.id);
+              const dmUnread = unread[dmKey] ?? 0;
+              const peerName = dmPeerDisplayName(dm.peer);
+              const isSelected = dm.id === activeDmId;
+
+              return (
+                <div key={dm.id} className="group rounded-md py-0.5">
+                  <Button
+                    variant="ghost"
+                    data-dm-nav=""
+                    onClick={() => onSelectDM(dm)}
+                    className={`flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-md py-1 pl-2 pr-2 text-[15px] leading-6 transition-colors md:h-8 md:min-h-8 ${
+                      isSelected
+                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                    }`}
+                  >
+                    <ProfileAvatar
+                      username={dm.peer.username}
+                      avatarURL={dm.peer.avatar_url}
+                      className="h-6 w-6 shrink-0 rounded-md text-[10px]"
+                    />
+                    <span
+                      className={
+                        dmUnread > 0
+                          ? "min-w-0 flex-1 truncate text-left font-medium text-sidebar-foreground"
+                          : "min-w-0 flex-1 truncate text-left"
+                      }
+                    >
+                      {peerName}
+                    </span>
+                    {dmUnread > 0 ? (
+                      <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-mono text-xs font-medium leading-none tabular-nums text-primary-foreground">
+                        {dmUnread}
+                      </span>
+                    ) : (
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-3.5! shrink-0 opacity-40 transition-opacity group-hover:opacity-80"
+                      />
+                    )}
+                  </Button>
+                </div>
+              );
+            })}
+          </section>
+        )}
       </nav>
 
       {currentVoiceRoom && showCallPanel && (

@@ -60,6 +60,34 @@ export type HistoryMessage = {
   reactions?: MessageReaction[];
 };
 
+export type DMReaction = {
+  emoji: string;
+  count: number;
+  user_ids: string[];
+};
+
+export type DMPeer = {
+  user_id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+};
+
+export type DMLastMessage = {
+  id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+};
+
+export type DMConversation = {
+  id: string;
+  peer: DMPeer;
+  last_message: DMLastMessage | null;
+  last_message_at: string | null;
+  created_at: string;
+};
+
 export type LoginResponse = {
   message: string;
   id: string;
@@ -84,6 +112,9 @@ export type InboundEventType =
   | "message"
   | "typing.start"
   | "typing.stop"
+  | "dm.message"
+  | "dm.typing.start"
+  | "dm.typing.stop"
   | "voice.away.enter"
   | "voice.away.leave"
   | "voice.leave";
@@ -95,6 +126,7 @@ export type InboundEvent = {
   ts: string;
   data: {
     room_id?: string;
+    conversation_id?: string;
     sid?: string;
     content?: string;
     reply_to_message_id?: string;
@@ -236,6 +268,50 @@ export type OutboundEvent =
       room_id: string;
       started_at: string | null;
       server_ts: string;
+    }
+  | {
+      type: "dm.message.created";
+      id: string;
+      conversation_id: string;
+      user_id: string;
+      username: string;
+      display_name?: string | undefined;
+      avatar_url?: string | undefined;
+      content: string;
+      created_at: string;
+      reply_to?: ReplyPreview | null;
+      reactions?: DMReaction[];
+      attachments?: ChatAttachment[];
+    }
+  | {
+      type: "dm.message.updated";
+      id: string;
+      conversation_id: string;
+      user_id: string;
+      content: string;
+      updated_at: string;
+    }
+  | {
+      type: "dm.message.deleted";
+      id: string;
+      conversation_id: string;
+      user_id: string;
+    }
+  | {
+      type: "dm.reaction_added" | "dm.reaction_removed";
+      conversation_id: string;
+      message_id: string;
+      emoji: string;
+      user_id: string;
+      username: string;
+      count: number;
+    }
+  | {
+      type: "dm.typing";
+      action: "start" | "stop";
+      conversation_id: string;
+      user_id: string;
+      username: string;
     };
 
 export const ZERO_UUID = "00000000-0000-0000-0000-000000000000";

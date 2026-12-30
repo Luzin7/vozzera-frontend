@@ -1,5 +1,7 @@
+import { MessageSquare } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { avatarColorClass, initials } from "@/lib/vozzera/avatar";
 
@@ -36,6 +38,8 @@ type Props = {
   statusText?: string;
   bio?: string;
   avatarSrc?: string;
+  canMessage?: boolean;
+  onSendMessage?: (() => void) | undefined;
   children?: ReactNode;
 };
 
@@ -45,6 +49,8 @@ export function ProfileCard({
   statusText = "",
   bio = "",
   avatarSrc = "",
+  canMessage = false,
+  onSendMessage,
   children,
 }: Readonly<Props>) {
   return (
@@ -67,6 +73,17 @@ export function ProfileCard({
           </p>
         )}
         {bio && <p className="mt-3 whitespace-pre-wrap break-words text-sm">{bio}</p>}
+        {canMessage && onSendMessage && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-4 h-11 w-full gap-2 font-medium sm:h-9"
+            onClick={onSendMessage}
+          >
+            <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Enviar mensagem
+          </Button>
+        )}
       </div>
     </div>
   );

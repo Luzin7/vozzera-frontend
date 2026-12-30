@@ -2,6 +2,7 @@ import { resolveApiBaseUrl } from "@/lib/vozzera/api-url";
 import type { ProfileFields, UserProfile } from "@/lib/vozzera/profile";
 import type {
   CurrentUser,
+  DMConversation,
   HistoryMessage,
   LoginResponse,
   MessageReaction,
@@ -259,6 +260,56 @@ export const removeReaction = (roomId: string, messageId: string, emoji: string)
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ emoji }),
+  });
+
+export type UpdateDMMessageResponse = {
+  id: string;
+  conversation_id: string;
+  content: string;
+  updated_at: string;
+};
+
+export type DeleteDMMessageResponse = {
+  id: string;
+  conversation_id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+};
+
+export const createOrGetDM = (peerUserId: string) =>
+  api<DMConversation>("/api/dms", jsonBody({ peer_user_id: peerUserId }));
+
+export const listDMs = () => api<DMConversation[]>("/api/dms");
+
+export async function listDMMessages(
+  dmId: string,
+  limit = 50,
+  before?: string,
+): Promise<MessagesPage> {
+  const cursor = before ? `&before=${encodeURIComponent(before)}` : "";
+  const res = await request(`/api/dms/${dmId}/messages?limit=${limit}${cursor}`, {
+    signal: AbortSignal.timeout(HISTORY_FETCH_TIMEOUT_MS),
+  });
+
+  return {
+    messages: (await res.json()) as HistoryMessage[],
+    nextBefore: parseNextBefore(res.headers),
+  };
+}
+
+export const updateDMMessage = (dmId: string, messageId: string, content: string) =>
+  api<UpdateDMMessageResponse>(`/api/dms/${dmId}/messages/${messageId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ content }),
+  });
+
+export const deleteDMMessage = (dmId: string, messageId: string) =>
+  api<DeleteDMMessageResponse>(`/api/dms/${dmId}/messages/${messageId}`, {
+    method: "DELETE",
   });
 
 export const getPresence = (signal: AbortSignal) =>

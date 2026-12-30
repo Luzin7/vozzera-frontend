@@ -6,21 +6,35 @@ import {
   addReaction as addReactionApi,
   advanceSessionEpoch,
   ApiError,
+  createOrGetDM as createOrGetDMApi,
   createRoom as createRoomApi,
+  deleteDMMessage as deleteDMMessageApi,
   deleteMessage as deleteMessageApi,
   deleteRoom as deleteRoomApi,
   getCurrentUser,
   getPresence,
   getUserProfile,
   isUnauthorized,
+  listDMMessages,
+  listDMs,
   listMessages,
   listRooms,
   logout as logoutApi,
   removeReaction as removeReactionApi,
   setUnauthorizedHandler,
+  updateDMMessage as updateDMMessageApi,
   updateEmail as updateEmailApi,
   updateRoom as updateRoomApi,
 } from "@/lib/vozzera/api";
+import {
+  applyDMMessageToConversations,
+  DM_KEY_PREFIX,
+  dmKeyFor,
+  dmMessageFromEvent,
+  sortDMs,
+  updateDMPeerProfile,
+  upsertDM,
+} from "@/lib/vozzera/dm";
 import {
   appendMessage,
   addOnlineUser,
@@ -114,6 +128,7 @@ import type {
   AwayEndedReason,
   ChatMessage,
   CurrentUser,
+  DMConversation,
   OutboundEvent,
   Room,
   UserRole,
@@ -138,10 +153,12 @@ export function useChat(options?: ChatOptions) {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [dms, setDms] = useState<DMConversation[]>([]);
   const [role, setRole] = useState<UserRole | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
+  const [activeDmId, setActiveDmId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -171,7 +188,9 @@ export function useChat(options?: ChatOptions) {
   const awayConfirmationRef = useRef(createAwayConfirmation());
   const onAwayEndedRef = useRef(options?.onAwayEnded);
   const activeRoomRef = useRef(activeRoom);
+  const activeDmIdRef = useRef(activeDmId);
   const roomsRef = useRef(rooms);
+  const dmsRef = useRef(dms);
   const notificationsEnabledRef = useRef(notificationsEnabled);
   const soundEnabledRef = useRef(soundEnabled);
   const selectedInitialRoomRef = useRef(false);
@@ -210,7 +229,9 @@ export function useChat(options?: ChatOptions) {
 
   onAwayEndedRef.current = options?.onAwayEnded;
   activeRoomRef.current = activeRoom;
+  activeDmIdRef.current = activeDmId;
   roomsRef.current = rooms;
+  dmsRef.current = dms;
   messagesRef.current = messages;
   profilesRef.current = profiles;
   historyStatusRef.current = historyStatus;
@@ -273,10 +294,15 @@ export function useChat(options?: ChatOptions) {
     clearUsername();
     setAuthed(false);
     setRooms([]);
+    setDms([]);
+    dmsRef.current = [];
     setRole(null);
     setEmail(null);
     setCurrentUserId(null);
     setActiveRoom(null);
+    setActiveDmId(null);
+    activeRoomRef.current = null;
+    activeDmIdRef.current = null;
     setMessages({});
     setHistoryStatus({});
     historyStatusRef.current = {};
@@ -328,7 +354,7 @@ export function useChat(options?: ChatOptions) {
     sessionPresenceAbortRef.current = presenceController;
 
     try {
-      const [nextRooms, currentUser, presence] = await Promise.all([
+      const [nextRooms, currentUser, presence, nextDms] = await Promise.all([
         queryClient.ensureQueryData({
           queryKey: ["rooms"],
           queryFn: () => listRooms(),
@@ -340,10 +366,12 @@ export function useChat(options?: ChatOptions) {
           staleTime: 5 * 60_000,
         }),
         getPresence(presenceController.signal).catch(() => null),
+        listDMs().catch(() => null),
       ]);
       if (loadId !== sessionLoadIdRef.current) return;
 
       setRooms(nextRooms);
+      if (Array.isArray(nextDms)) setDms(sortDMs(nextDms));
       setUsername(currentUser.username);
       setRole(currentUser.role);
       setEmail(currentUser.email);
@@ -548,8 +576,121 @@ export function useChat(options?: ChatOptions) {
     [currentUserId],
   );
 
+  const refreshDMs = useCallback(async () => {
+    try {
+      const next = await listDMs();
+      if (!mountedRef.current) return;
+      if (Array.isArray(next)) setDms(sortDMs(next));
+    } catch (err) {
+      if (isUnauthorized(err)) setAuthed(false);
+    }
+  }, []);
+
+  const handleDMEvent = useCallback(
+    (
+      event: Extract<
+        OutboundEvent,
+        {
+          type:
+            | "dm.message.created"
+            | "dm.message.updated"
+            | "dm.message.deleted"
+            | "dm.reaction_added"
+            | "dm.reaction_removed"
+            | "dm.typing";
+        }
+      >,
+    ) => {
+      const dmKey = dmKeyFor(event.conversation_id);
+
+      if (event.type === "dm.typing") {
+        setTypingUsers((prev) =>
+          updateTypingUsers(
+            prev,
+            {
+              type: "typing",
+              action: event.action,
+              room_id: dmKey,
+              user_id: event.user_id,
+              username: event.username,
+            },
+            currentUserId,
+            Date.now(),
+          ),
+        );
+        return;
+      }
+
+      if (event.type === "dm.message.deleted") {
+        deletedMessageIdsRef.current.add(event.id);
+        setMessages((prev) => ({
+          ...prev,
+          [dmKey]: (prev[dmKey] ?? []).filter((message) => message.id !== event.id),
+        }));
+        return;
+      }
+
+      if (event.type === "dm.message.updated") {
+        liveEditsRef.current.markEdited(event.id);
+        setMessages((prev) => ({
+          ...prev,
+          [dmKey]: (prev[dmKey] ?? []).map((message) =>
+            message.id === event.id
+              ? { ...message, content: event.content, updatedAt: event.updated_at }
+              : message,
+          ),
+        }));
+        return;
+      }
+
+      if (event.type !== "dm.message.created") return;
+
+      const isKnown = dmsRef.current.some((item) => item.id === event.conversation_id);
+      setMessages((prev) => appendMessage(prev, dmMessageFromEvent(event)));
+      setTypingUsers((prev) => removeTypingUser(prev, dmKey, event.user_id));
+      setDms((prev) => applyDMMessageToConversations(prev, event, currentUserId));
+      if (!isKnown) void refreshDMs();
+
+      const isFromPeer = event.user_id !== currentUserId;
+      const isHidden = typeof document !== "undefined" && document.hidden;
+      if (isFromPeer && (activeDmIdRef.current !== event.conversation_id || isHidden)) {
+        setUnread((prev) => incrementUnread(prev, dmKey));
+
+        if (
+          typeof document !== "undefined" &&
+          canNotify(notificationsEnabledRef.current, document.hidden)
+        ) {
+          new Notification(event.display_name || event.username, {
+            body: event.content,
+          });
+        }
+
+        if (typeof document !== "undefined" && soundEnabledRef.current) {
+          playMessageSound();
+        }
+      }
+
+      if (activeDmIdRef.current === event.conversation_id && event.user_id === currentUserId) {
+        setUnreadMarker(null);
+      }
+    },
+    [currentUserId, refreshDMs],
+  );
+
   const handleEvent = useCallback(
     (event: OutboundEvent) => {
+      if (
+        event.type === "dm.message.created" ||
+        event.type === "dm.message.updated" ||
+        event.type === "dm.message.deleted" ||
+        event.type === "dm.reaction_added" ||
+        event.type === "dm.reaction_removed" ||
+        event.type === "dm.typing"
+      ) {
+        handleDMEvent(event);
+        return;
+      }
+
       if (event.type === "error") {
         const message = event.error ?? "Erro no servidor.";
         toast.error(message, { id: message });
@@ -616,6 +757,7 @@ export function useChat(options?: ChatOptions) {
         profileJournalRef.current.record(event);
         setProfiles((prev) => applyProfileUpdate(prev, event));
         setMessages((prev) => updateMessageProfiles(prev, event));
+        setDms((prev) => updateDMPeerProfile(prev, event));
         return;
       }
 
@@ -664,6 +806,7 @@ export function useChat(options?: ChatOptions) {
       commitAwayPresence,
       commitVoicePresence,
       currentUserId,
+      handleDMEvent,
       handleMessageEvent,
       handleRoomEvent,
       onlineProfiles,
@@ -676,7 +819,9 @@ export function useChat(options?: ChatOptions) {
     unsubscribeRoom,
     resubscribeRoom,
     sendMessage,
+    sendDMMessage,
     sendTyping,
+    sendDMTyping,
     sendVoiceLeave,
     setAwayIntent,
     dropAwayIntent,
@@ -723,8 +868,30 @@ export function useChat(options?: ChatOptions) {
     [sendTyping],
   );
 
+  const dmTypingAnnouncer = useMemo(
+    () =>
+      createTypingAnnouncer({
+        send: sendDMTyping,
+        startDelayMs: TYPING_START_DELAY_MS,
+        resendIntervalMs: TYPING_RESEND_INTERVAL_MS,
+      }),
+    [sendDMTyping],
+  );
+
   const setTyping = useCallback(
     (typing: boolean) => {
+      const dmId = activeDmIdRef.current;
+      if (dmId) {
+        typingAnnouncer.stop();
+        if (!typing) {
+          dmTypingAnnouncer.stop();
+          return;
+        }
+        dmTypingAnnouncer.typing(dmId);
+        return;
+      }
+
+      dmTypingAnnouncer.stop();
       const roomId = activeRoomRef.current?.id;
 
       if (!typing || !roomId) {
@@ -734,7 +901,7 @@ export function useChat(options?: ChatOptions) {
 
       typingAnnouncer.typing(roomId);
     },
-    [typingAnnouncer],
+    [dmTypingAnnouncer, typingAnnouncer],
   );
 
   useEffect(() => {
@@ -745,13 +912,21 @@ export function useChat(options?: ChatOptions) {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => () => typingAnnouncer.stop(), [typingAnnouncer]);
+  useEffect(() => {
+    return () => {
+      typingAnnouncer.stop();
+      dmTypingAnnouncer.stop();
+    };
+  }, [dmTypingAnnouncer, typingAnnouncer]);
 
   const fetchMessages = useCallback(
-    (roomId: string, before?: string) =>
+    (targetId: string, before?: string) =>
       fetchPageWithLiveProfiles({
         journal: profileJournalRef.current,
-        fetchPage: () => listMessages(roomId, HISTORY_PAGE_SIZE, before),
+        fetchPage: () =>
+          targetId.startsWith(DM_KEY_PREFIX)
+            ? listDMMessages(targetId.slice(DM_KEY_PREFIX.length), HISTORY_PAGE_SIZE, before)
+            : listMessages(targetId, HISTORY_PAGE_SIZE, before),
       }),
     [],
   );
@@ -827,7 +1002,10 @@ export function useChat(options?: ChatOptions) {
         historyStatusRef.current = markHistoryStatus(historyStatusRef.current, roomId, "loaded");
 
         const markerId = firstUnreadMessageId(merged, unreadCount);
-        if (activeRoomRef.current?.id === roomId && markerId) {
+        const activeKey = activeDmIdRef.current
+          ? dmKeyFor(activeDmIdRef.current)
+          : activeRoomRef.current?.id;
+        if (activeKey === roomId && markerId) {
           setUnreadMarker({ roomId, messageId: markerId });
         }
       } catch (err) {
@@ -855,7 +1033,7 @@ export function useChat(options?: ChatOptions) {
     async (room: Room) => {
       if (room.has_voice) isVoiceChatClosedRef.current = false;
 
-      if (room.id === activeRoomRef.current?.id) {
+      if (room.id === activeRoomRef.current?.id && activeDmIdRef.current === null) {
         if (room.has_voice) {
           setUnread((prev) => clearUnread(prev, room.id));
         }
@@ -863,6 +1041,8 @@ export function useChat(options?: ChatOptions) {
       }
 
       setTyping(false);
+      setActiveDmId(null);
+      activeDmIdRef.current = null;
       setActiveRoom(room);
       activeRoomRef.current = room;
       if (!room.has_voice) {
@@ -885,6 +1065,58 @@ export function useChat(options?: ChatOptions) {
     [loadRoomHistory, messages, setTyping, subscribeRoom, unread],
   );
 
+  const openDM = useCallback(
+    async (dmId: string) => {
+      if (dmId === activeDmIdRef.current && activeRoomRef.current === null) return;
+
+      setTyping(false);
+      setActiveRoom(null);
+      activeRoomRef.current = null;
+      setActiveDmId(dmId);
+      activeDmIdRef.current = dmId;
+      selectedInitialRoomRef.current = true;
+      const dmKey = dmKeyFor(dmId);
+      const unreadCount = unread[dmKey] ?? 0;
+      const cachedMessages = messages[dmKey];
+      const cachedMarkerId = cachedMessages
+        ? firstUnreadMessageId(cachedMessages, unreadCount)
+        : null;
+      setUnreadMarker(cachedMarkerId ? { roomId: dmKey, messageId: cachedMarkerId } : null);
+      setUnread((prev) => clearUnread(prev, dmKey));
+
+      if (!needsHistory(historyStatusRef.current, dmKey)) return;
+
+      await loadRoomHistory(dmKey, unreadCount);
+    },
+    [loadRoomHistory, messages, setTyping, unread],
+  );
+
+  const clearActiveDM = useCallback(() => {
+    setActiveDmId(null);
+    activeDmIdRef.current = null;
+  }, []);
+
+  const openOrCreateDM = useCallback(
+    async (peerUserId: string) => {
+      if (!peerUserId || peerUserId === currentUserId) return null;
+
+      try {
+        const conversation = await createOrGetDMApi(peerUserId);
+        setDms((prev) => upsertDM(prev, conversation));
+        await openDM(conversation.id);
+        return conversation;
+      } catch (err) {
+        if (isUnauthorized(err)) {
+          setAuthed(false);
+          return null;
+        }
+        toast.error("Não consegui abrir a conversa direta.", { id: "dm-open-failed" });
+        return null;
+      }
+    },
+    [currentUserId, openDM],
+  );
+
   const retryHistory = useCallback(
     async (roomId: string) => {
       if (!needsHistory(historyStatusRef.current, roomId)) return;
@@ -904,6 +1136,7 @@ export function useChat(options?: ChatOptions) {
     if (!shouldRefetch) return;
 
     startPresenceResync();
+    void refreshDMs();
 
     let cancelled = false;
     const roomIds = roomsToRefetch(
@@ -914,6 +1147,12 @@ export function useChat(options?: ChatOptions) {
         recentRoomIds: recentRoomIdsRef.current,
       },
     );
+    if (activeDmIdRef.current) {
+      const activeDmKey = dmKeyFor(activeDmIdRef.current);
+      if (historyStatusRef.current[activeDmKey] !== undefined && !roomIds.includes(activeDmKey)) {
+        roomIds.push(activeDmKey);
+      }
+    }
 
     const staleStatuses = markStaleRooms(historyStatusRef.current, roomIds);
     historyStatusRef.current = staleStatuses;
@@ -943,14 +1182,14 @@ export function useChat(options?: ChatOptions) {
       cancelled = true;
       cancelPresenceResync();
     };
-  }, [status, loadHistory, startPresenceResync, cancelPresenceResync]);
+  }, [status, loadHistory, refreshDMs, startPresenceResync, cancelPresenceResync]);
 
   const dismissUnreadMarker = useCallback((roomId: string) => {
     setUnreadMarker((current) => (current?.roomId === roomId ? null : current));
   }, []);
 
   useEffect(() => {
-    if (selectedInitialRoomRef.current || activeRoom || rooms.length === 0) return;
+    if (selectedInitialRoomRef.current || activeRoom || activeDmId || rooms.length === 0) return;
 
     const storage = typeof localStorage === "undefined" ? null : localStorage;
     const requestedId =
@@ -969,7 +1208,7 @@ export function useChat(options?: ChatOptions) {
       selectedInitialRoomRef.current = true;
       void openRoom(room);
     }
-  }, [rooms, activeRoom, openRoom]);
+  }, [rooms, activeRoom, activeDmId, openRoom]);
 
   const applyRoomUpdate = useCallback(
     (room: Room) => {
@@ -1011,7 +1250,10 @@ export function useChat(options?: ChatOptions) {
 
   const deleteMessage = useCallback(async ({ id, roomId }: ChatMessage) => {
     try {
-      await deleteMessageApi(roomId, id);
+      const request = roomId.startsWith(DM_KEY_PREFIX)
+        ? deleteDMMessageApi(roomId.slice(DM_KEY_PREFIX.length), id)
+        : deleteMessageApi(roomId, id);
+      await request;
       deletedMessageIdsRef.current.add(id);
 
       setMessages((prev) => ({
@@ -1076,6 +1318,11 @@ export function useChat(options?: ChatOptions) {
     },
     [currentUserId],
   );
+
+  const updateDMMessage = useCallback((dmKey: string, messageId: string, content: string) => {
+    const dmId = dmKey.startsWith(DM_KEY_PREFIX) ? dmKey.slice(DM_KEY_PREFIX.length) : dmKey;
+    return updateDMMessageApi(dmId, messageId, content);
+  }, []);
 
   const authenticate = useCallback(
     (name: string) => {
@@ -1204,9 +1451,11 @@ export function useChat(options?: ChatOptions) {
     sessionUnavailable,
     retrySession,
     rooms,
+    dms,
     canManageRooms: canManageRooms(role),
     canModerateMessages: canModerateMessages(role),
     activeRoom,
+    activeDmId,
     messages,
     banner,
     loadingHistory,
@@ -1230,11 +1479,15 @@ export function useChat(options?: ChatOptions) {
     socketStatus: status,
     openRoom,
     setVoiceChatVisible,
+    openDM,
+    clearActiveDM,
+    openOrCreateDM,
     createRoom,
     updateRoom,
     deleteRoom,
     deleteMessage,
     toggleReaction,
+    updateDMMessage,
     logout,
     authenticate,
     dismissBanner,
@@ -1245,6 +1498,7 @@ export function useChat(options?: ChatOptions) {
     soundEnabled,
     toggleSound,
     sendMessage,
+    sendDMMessage,
     setTyping,
     dismissUnreadMarker,
   };
