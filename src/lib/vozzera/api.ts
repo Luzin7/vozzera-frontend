@@ -44,19 +44,33 @@ function parseErrorCode(headers: Headers): string | null {
 }
 
 let onUnauthorized: (() => void) | null = null;
+let sessionEpoch = 0;
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-async function request(path: string, opts: RequestInit): Promise<Response> {
+export function advanceSessionEpoch(): void {
+  sessionEpoch += 1;
+}
+
+function notifyIfCurrentEpoch(requestEpoch: number): void {
+  if (requestEpoch !== sessionEpoch) return;
+  onUnauthorized?.();
+}
+
+type RequestOptions = RequestInit & { notifyUnauthorized?: boolean };
+
+async function request(path: string, opts: RequestOptions): Promise<Response> {
+  const { notifyUnauthorized = true, ...fetchOpts } = opts;
+  const requestEpoch = sessionEpoch;
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
-    ...opts,
+    ...fetchOpts,
   });
 
-  if (res.status === 401) {
-    onUnauthorized?.();
+  if (res.status === 401 && notifyUnauthorized) {
+    notifyIfCurrentEpoch(requestEpoch);
   }
 
   if (!res.ok) {
@@ -67,7 +81,7 @@ async function request(path: string, opts: RequestInit): Promise<Response> {
   return res;
 }
 
-export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
   const res = await request(path, opts);
 
   if (res.status === 204) return undefined as T;
@@ -87,19 +101,22 @@ function jsonRequest(method: "POST" | "PATCH", data: unknown): RequestInit {
 }
 
 export const login = (username: string, password: string) =>
-  api<LoginResponse>("/api/login", jsonBody({ username, password }));
+  api<LoginResponse>("/api/login", {
+    ...jsonBody({ username, password }),
+    notifyUnauthorized: false,
+  });
 
 export const register = ({ username, password, email, inviteCode }: RegisterRequest) =>
-  api<RegisterResponse>(
-    "/api/register",
-    jsonBody({ username, password, email, invite_code: inviteCode }),
-  );
+  api<RegisterResponse>("/api/register", {
+    ...jsonBody({ username, password, email, invite_code: inviteCode }),
+    notifyUnauthorized: false,
+  });
 
 export const requestPasswordReset = (email: string) =>
-  api("/api/forgot-password", jsonBody({ email }));
+  api("/api/forgot-password", { ...jsonBody({ email }), notifyUnauthorized: false });
 
 export const resetPassword = (token: string, password: string) =>
-  api("/api/reset-password", jsonBody({ token, password }));
+  api("/api/reset-password", { ...jsonBody({ token, password }), notifyUnauthorized: false });
 
 export const logout = () => api<void>("/api/logout", { method: "POST" });
 
@@ -113,7 +130,10 @@ export const getUserProfile = (id: string, signal: AbortSignal) =>
 const SESSION_PROBE_TIMEOUT_MS = 5000;
 
 export const probeCurrentUser = () =>
-  api<CurrentUser>("/api/me", { signal: AbortSignal.timeout(SESSION_PROBE_TIMEOUT_MS) });
+  api<CurrentUser>("/api/me", {
+    signal: AbortSignal.timeout(SESSION_PROBE_TIMEOUT_MS),
+    notifyUnauthorized: false,
+  });
 
 export const updateEmail = (email: string) =>
   api<UpdateEmailResponse>("/api/me", jsonRequest("PATCH", { email }));
@@ -127,6 +147,7 @@ export function uploadAvatar(
   onProgress: (percent: number) => void,
 ): Promise<{ avatar_url: string }> {
   return new Promise((resolve, reject) => {
+    const requestEpoch = sessionEpoch;
     const xhr = new XMLHttpRequest();
     const abort = () => xhr.abort();
     xhr.open("POST", `${API_BASE}/api/me/avatar`);
@@ -137,7 +158,7 @@ export function uploadAvatar(
     };
     xhr.onload = () => {
       signal.removeEventListener("abort", abort);
-      if (xhr.status === 401) onUnauthorized?.();
+      if (xhr.status === 401) notifyIfCurrentEpoch(requestEpoch);
       if (xhr.status < 200 || xhr.status >= 300) {
         reject(new ApiError(xhr.status, "Não foi possível alterar a foto."));
         return;
