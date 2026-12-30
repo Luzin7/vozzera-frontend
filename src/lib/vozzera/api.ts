@@ -249,6 +249,68 @@ export const deleteMessage = (roomId: string, messageId: string) =>
 export const getPresence = (signal: AbortSignal) =>
   api<PresenceSnapshot>("/api/presence", { signal });
 
+const PUSH_REQUEST_TIMEOUT_MS = 5000;
+
+function createTimeoutSignal(
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort(externalSignal?.reason);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort(externalSignal.reason);
+    if (!externalSignal.aborted) {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
+    },
+  };
+}
+
+async function apiWithTimeout<T>(
+  path: string,
+  opts: RequestOptions,
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): Promise<T> {
+  const { signal, cleanup } = createTimeoutSignal(timeoutMs, externalSignal);
+  try {
+    return await api<T>(path, { ...opts, signal });
+  } finally {
+    cleanup();
+  }
+}
+
+export type PushConfig = { enabled: boolean; public_key: string };
+
+export type PushSubscriptionInput = { endpoint: string; p256dh: string; auth: string };
+
+export const getPushConfig = () =>
+  apiWithTimeout<PushConfig>("/api/push/config", {}, PUSH_REQUEST_TIMEOUT_MS);
+
+export const savePushSubscription = (subscription: PushSubscriptionInput) =>
+  apiWithTimeout<void>("/api/push/subscriptions", jsonBody(subscription), PUSH_REQUEST_TIMEOUT_MS);
+
+export const deletePushSubscription = (endpoint: string, signal?: AbortSignal) =>
+  apiWithTimeout<void>(
+    "/api/push/subscriptions",
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint }),
+    },
+    PUSH_REQUEST_TIMEOUT_MS,
+    signal,
+  );
+
 export function wsUrl(): string {
   if (typeof window === "undefined") return "";
   const base = API_BASE || window.location.origin;

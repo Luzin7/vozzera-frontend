@@ -564,3 +564,68 @@ describe("call chat mascot", () => {
     expect(props.chatOpen).toBe(false);
   });
 });
+
+describe("room deep link and service worker OPEN_ROOM", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("syncs the active room into the ?room= search parameter", () => {
+    window.history.replaceState(null, "", "/");
+    renderRouteAt(1024);
+
+    expect(window.location.search).toBe("?room=text-1");
+  });
+
+  it("switches to the requested room without auto-joining voice when the service worker posts OPEN_ROOM", () => {
+    const previousActiveVoiceRoomId = voice.activeRoomId;
+    voice.activeRoomId = null;
+    const listeners = new Set<(event: MessageEvent) => void>();
+    const serviceWorker = {
+      addEventListener: (type: string, handler: (event: MessageEvent) => void) => {
+        if (type === "message") listeners.add(handler);
+      },
+      removeEventListener: (type: string, handler: (event: MessageEvent) => void) => {
+        if (type === "message") listeners.delete(handler);
+      },
+    };
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: serviceWorker,
+    });
+
+    try {
+      renderRouteAt(1024);
+      act(() => {
+        listeners.forEach((listener) =>
+          listener(new MessageEvent("message", { data: { type: "OPEN_ROOM", roomId: "text-1" } })),
+        );
+      });
+      expect(chat.openRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "text-1" }));
+
+      act(() => {
+        listeners.forEach((listener) =>
+          listener(new MessageEvent("message", { data: { type: "OPEN_ROOM", roomId: "voice-1" } })),
+        );
+      });
+      expect(chat.openRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "voice-1" }));
+      expect(voice.connect).not.toHaveBeenCalled();
+    } finally {
+      voice.activeRoomId = previousActiveVoiceRoomId;
+    }
+  });
+
+  it("reveals a voice room chat without auto-joining when loaded with ?room=<voiceId>", () => {
+    const previousActiveVoiceRoomId = voice.activeRoomId;
+    voice.activeRoomId = null;
+    window.history.replaceState(null, "", "/?room=voice-1");
+
+    try {
+      renderRouteAt(1024);
+      expect(chat.openRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "voice-1" }));
+      expect(voice.connect).not.toHaveBeenCalled();
+    } finally {
+      voice.activeRoomId = previousActiveVoiceRoomId;
+    }
+  });
+});

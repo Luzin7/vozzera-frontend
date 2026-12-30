@@ -5,8 +5,10 @@ import {
   api,
   ApiError,
   createRoom,
+  deletePushSubscription,
   deleteRoom,
   getCurrentUser,
+  getPushConfig,
   isDisplayNameTaken,
   isUnauthorized,
   listMessages,
@@ -17,6 +19,7 @@ import {
   register,
   requestPasswordReset,
   resetPassword,
+  savePushSubscription,
   setUnauthorizedHandler,
   updateEmail,
   updateRoom,
@@ -603,6 +606,65 @@ describe("listMessages", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/api/rooms/r1/messages?limit=50&before=a%2Bb%2Fc%3D"),
       expect.anything(),
+    );
+  });
+});
+
+describe("push API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("gets push config", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ enabled: true, public_key: "vapid-key" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getPushConfig()).resolves.toEqual({ enabled: true, public_key: "vapid-key" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/push/config"),
+      expect.objectContaining({ credentials: "include", signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it("saves push subscription as JSON and handles 204", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      savePushSubscription({ endpoint: "https://push.test/1", p256dh: "k1", auth: "a1" }),
+    ).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/push/subscriptions"),
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: "https://push.test/1", p256dh: "k1", auth: "a1" }),
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+
+  it("deletes push subscription with JSON body and handles 204", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+
+    await expect(
+      deletePushSubscription("https://push.test/1", controller.signal),
+    ).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/push/subscriptions"),
+      expect.objectContaining({
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: "https://push.test/1" }),
+        signal: expect.any(AbortSignal),
+      }),
     );
   });
 });

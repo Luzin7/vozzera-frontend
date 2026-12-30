@@ -12,7 +12,10 @@ import {
   getUserProfile,
   listMessages,
   listRooms,
+  logout as logoutApi,
 } from "@/lib/vozzera/api";
+import { isPushSupported, syncPushSubscription, unsubscribePush } from "@/lib/vozzera/push";
+import { showLocalNotification } from "@/lib/vozzera/notifications";
 import type { MessagesPage } from "@/lib/vozzera/api";
 import type { UserProfile } from "@/lib/vozzera/profile";
 import type {
@@ -72,6 +75,25 @@ vi.mock("@/lib/vozzera/api", async (importOriginal) => {
     getPresence: vi.fn(),
     getUserProfile: vi.fn(),
     listMessages: vi.fn(),
+    logout: vi.fn(),
+  };
+});
+
+vi.mock("@/lib/vozzera/push", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/vozzera/push")>();
+  return {
+    ...actual,
+    isPushSupported: vi.fn(() => true),
+    syncPushSubscription: vi.fn(async () => "synced"),
+    unsubscribePush: vi.fn(async () => "unsubscribed"),
+  };
+});
+
+vi.mock("@/lib/vozzera/notifications", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/vozzera/notifications")>();
+  return {
+    ...actual,
+    showLocalNotification: vi.fn(async () => undefined),
   };
 });
 
@@ -178,6 +200,9 @@ beforeEach(() => {
   vi.mocked(getPresence).mockResolvedValue(makePresence());
   vi.mocked(getUserProfile).mockRejectedValue(new TypeError("Failed to fetch"));
   vi.mocked(listMessages).mockResolvedValue(makePage());
+  vi.mocked(isPushSupported).mockReturnValue(true);
+  vi.mocked(syncPushSubscription).mockResolvedValue("synced");
+  vi.mocked(unsubscribePush).mockResolvedValue("unsubscribed");
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -540,5 +565,110 @@ describe("useChat session lifecycle", () => {
     expect(view.result.current.authed).toBe(true);
     expect(view.result.current.banner).toBe("sessão ativa");
     expect(view.result.current.rooms).toHaveLength(1);
+  });
+});
+
+describe("useChat web push and deep links", () => {
+  it("syncs push subscription on loadSession when notifications are enabled and granted", async () => {
+    window.localStorage.setItem("vozzera:notifications-enabled", "1");
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: vi.fn() });
+
+    await openChat();
+
+    expect(syncPushSubscription).toHaveBeenCalledWith(true);
+  });
+
+  it("does not sync push subscription on loadSession when permission is not granted", async () => {
+    window.localStorage.setItem("vozzera:notifications-enabled", "1");
+    vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn() });
+
+    await openChat();
+
+    expect(syncPushSubscription).not.toHaveBeenCalled();
+  });
+
+  it("syncs push subscription on toggleNotifications enable and disable", async () => {
+    vi.stubGlobal("Notification", {
+      permission: "granted",
+      requestPermission: vi.fn(async () => "granted"),
+    });
+    const view = await openChat();
+    vi.mocked(syncPushSubscription).mockClear();
+
+    await act(async () => {
+      await view.result.current.toggleNotifications();
+    });
+    expect(syncPushSubscription).toHaveBeenCalledWith(false);
+
+    await act(async () => {
+      await view.result.current.toggleNotifications();
+    });
+    expect(syncPushSubscription).toHaveBeenCalledWith(true);
+  });
+
+  it("awaits unsubscribePush before calling logout API", async () => {
+    const order: string[] = [];
+    vi.mocked(unsubscribePush).mockImplementationOnce(async () => {
+      order.push("unsubscribePush");
+      return "unsubscribed";
+    });
+    vi.mocked(logoutApi).mockImplementationOnce(async () => {
+      order.push("logoutApi");
+    });
+    const view = await openChat();
+
+    await act(async () => {
+      await view.result.current.logout();
+    });
+
+    expect(order).toEqual(["unsubscribePush", "logoutApi"]);
+  });
+
+  it("clears the local push subscription when session ends via 401", async () => {
+    await openChat();
+    vi.mocked(unsubscribePush).mockClear();
+
+    act(() => socket.expire());
+
+    expect(unsubscribePush).toHaveBeenCalledWith({ notifyBackend: false });
+  });
+
+  it("prefers the room query parameter over localStorage on initial load", async () => {
+    const secondRoom = makeRoom({ id: "00000000-0000-4000-8000-000000000002", name: "aleatorio" });
+    vi.mocked(listRooms).mockResolvedValue([makeRoom(), secondRoom]);
+    window.localStorage.setItem("vozzera:active-room", ROOM_ID);
+    window.history.replaceState(null, "", `/?room=${secondRoom.id}`);
+
+    const view = await openChat();
+
+    await waitFor(() => expect(view.result.current.activeRoom?.id).toBe(secondRoom.id));
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("uses showLocalNotification with room tag and deep link data for incoming messages", async () => {
+    window.localStorage.setItem("vozzera:notifications-enabled", "1");
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: vi.fn() });
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    await openChat();
+
+    act(() => {
+      socket.receive({
+        type: "message",
+        action: "created",
+        id: "m-1",
+        room_id: ROOM_ID,
+        user_id: CAROL_ID,
+        username: "carol",
+        content: "oi",
+        created_at: "2026-08-13T00:00:01Z",
+      });
+    });
+
+    expect(showLocalNotification).toHaveBeenCalledWith("# geral", {
+      body: "carol: oi",
+      tag: `room:${ROOM_ID}`,
+      data: { roomId: ROOM_ID, url: `/?room=${ROOM_ID}` },
+    });
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
   });
 });

@@ -5,8 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DisconnectReason, RoomEvent } from "livekit-client";
 import { api, ApiError } from "@/lib/vozzera/api";
 import { stopIdleDetection } from "@/lib/vozzera/idle-detection";
+import { showLocalNotification } from "@/lib/vozzera/notifications";
 import type { VoiceLeave } from "@/lib/vozzera/types";
 import { useVoice } from "@/lib/vozzera/useVoice";
+
+vi.mock("@/lib/vozzera/notifications", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/vozzera/notifications")>();
+  return {
+    ...actual,
+    showLocalNotification: vi.fn(async () => undefined),
+  };
+});
 
 const fakeLiveKit = vi.hoisted(() => {
   type FakeRoomOptions = { disconnectOnPageLeave?: boolean };
@@ -739,5 +748,35 @@ describe("useVoice expired-token reconnect", () => {
     expect(result.current.status).toBe("connected");
     expect(result.current.activeRoomId).toBe("r2");
     expect(result.current.joinFailure).toBeNull();
+  });
+});
+
+describe("useVoice notifications", () => {
+  it("uses showLocalNotification with voice tag and deep link data on join and leave", async () => {
+    window.localStorage.setItem("vozzera:notifications-enabled", "1");
+    vi.stubGlobal("Notification", { permission: "granted" });
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    vi.mocked(showLocalNotification).mockClear();
+
+    const { room } = await joinRoom("r1");
+    const remote = { identity: "other", name: "Ana" };
+
+    act(() => {
+      room.emit(RoomEvent.ParticipantConnected, remote);
+      room.emit(RoomEvent.ParticipantDisconnected, remote);
+    });
+
+    expect(showLocalNotification).toHaveBeenCalledWith("Chamada de voz", {
+      body: "Ana entrou na chamada",
+      tag: "voice:r1",
+      data: { roomId: "r1", url: "/?room=r1" },
+    });
+    expect(showLocalNotification).toHaveBeenCalledWith("Chamada de voz", {
+      body: "Ana saiu da chamada",
+      tag: "voice:r1",
+      data: { roomId: "r1", url: "/?room=r1" },
+    });
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    window.localStorage.clear();
   });
 });
