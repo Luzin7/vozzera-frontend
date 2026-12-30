@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConnectionQuality, Track } from "livekit-client";
 import { api } from "./api";
+import { isSessionRejected } from "@/lib/vozzera/session";
 import {
   callParticipantFrom,
   omitIdentity,
@@ -122,6 +123,31 @@ export type ScreenShareTrack = import("./use-screen-share").ScreenShareTrack;
 export type ScreenShare = ScreenShareType;
 
 const AWAY_DISCONNECT_TIMEOUT_MS = 5_000;
+const MAX_TOKEN_REJOIN_ATTEMPTS = 1;
+const TOKEN_REJOIN_WINDOW_MS = 60_000;
+
+type ReconnectDisconnectCheck = {
+  reason: import("livekit-client").DisconnectReason | undefined;
+  wasReconnecting: boolean;
+  intentionalDisconnect: boolean;
+  unmounted: boolean;
+};
+
+function shouldAutoRejoinAfterDisconnect({
+  reason,
+  wasReconnecting,
+  intentionalDisconnect,
+  unmounted,
+}: ReconnectDisconnectCheck): boolean {
+  if (intentionalDisconnect || unmounted) return false;
+  return reason === undefined && wasReconnecting;
+}
+
+function nextTokenRejoinAttempts(attempts: readonly number[], now: number): number[] | null {
+  const recent = attempts.filter((attempt) => now - attempt < TOKEN_REJOIN_WINDOW_MS);
+  if (recent.length >= MAX_TOKEN_REJOIN_ATTEMPTS) return null;
+  return [...recent, now];
+}
 
 async function disconnectWithin(room: LiveKitRoom, timeoutMs: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -204,6 +230,7 @@ type RoomEventHandlerCtx = {
   Track: typeof import("livekit-client").Track;
   notificationsEnabledRef: { readonly current: boolean };
   roomRef: { current: LiveKitRoom | null };
+  reconnectingRef: { current: boolean };
   voiceAudioContextRef: { readonly current: AudioContext | null };
   deafenRef: { readonly current: boolean };
   pushToTalkIdleRef: { readonly current: boolean };
@@ -243,7 +270,10 @@ type RoomEventHandlerCtx = {
   >;
   syncLocalMicTrack: (room: LiveKitRoom) => void;
   onLocalSpeech: () => void;
-  onDisconnected: (reason: import("livekit-client").DisconnectReason | undefined) => void;
+  onDisconnected: (
+    reason: import("livekit-client").DisconnectReason | undefined,
+    wasReconnecting: boolean,
+  ) => void;
   setConnectionState: (state: ConnectionState) => void;
   setQualities: React.Dispatch<React.SetStateAction<Record<string, ConnectionQuality>>>;
   syncParticipants: (room: LiveKitRoom) => void;
@@ -261,6 +291,7 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
     Track,
     notificationsEnabledRef,
     roomRef,
+    reconnectingRef,
     voiceAudioContextRef,
     deafenRef,
     pushToTalkIdleRef,
@@ -441,9 +472,14 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
     playVoiceActionSound("screen-share-stop");
   });
 
-  room.on(RoomEvent.Reconnecting, () => setConnectionState("reconnecting"));
-  room.on(RoomEvent.SignalReconnecting, () => setConnectionState("reconnecting"));
+  const markReconnecting = () => {
+    if (roomRef.current === room) reconnectingRef.current = true;
+    setConnectionState("reconnecting");
+  };
+  room.on(RoomEvent.Reconnecting, markReconnecting);
+  room.on(RoomEvent.SignalReconnecting, markReconnecting);
   room.on(RoomEvent.Reconnected, () => {
+    if (roomRef.current === room) reconnectingRef.current = false;
     setConnectionState("connected");
     liveShare.applyInitialShares(room);
     camera.applySubscriptionCap(room);
@@ -490,8 +526,10 @@ function setupRoomHandlers(ctx: RoomEventHandlerCtx): void {
     void closeVoiceAudioContext();
     setConnectionState("connected");
     if (roomRef.current !== room) return;
+    const wasReconnecting = reconnectingRef.current;
+    reconnectingRef.current = false;
     roomRef.current = null;
-    onDisconnected(reason);
+    onDisconnected(reason, wasReconnecting);
   });
 }
 
@@ -542,6 +580,14 @@ export function useVoice(options?: UseVoiceOptions) {
   const sendVoiceLeaveRef = useRef(options?.sendVoiceLeave);
   const voiceAudioContextRef = useRef<AudioContext | null>(null);
   const connectionAttemptRef = useRef(0);
+  const reconnectingRef = useRef(false);
+  const intentionalDisconnectRef = useRef(false);
+  const unmountedRef = useRef(false);
+  const tokenAbortRef = useRef<AbortController | null>(null);
+  const tokenRejoinAttemptsRef = useRef<number[]>([]);
+  const autoRejoinRef = useRef<
+    ((roomId: string, connectOptions?: ConnectOptions) => Promise<boolean>) | null
+  >(null);
   const hardMutedRef = useRef(hardMuted);
   const micPermissionRef = useRef(false);
   const listenOnlyRef = useRef(false);
@@ -799,8 +845,16 @@ export function useVoice(options?: UseVoiceOptions) {
     sendVoiceLeaveRef.current?.({ roomId, sid });
   }, []);
 
+  const markIntentionalLeave = useCallback(() => {
+    intentionalDisconnectRef.current = true;
+    reconnectingRef.current = false;
+    tokenAbortRef.current?.abort();
+    tokenAbortRef.current = null;
+  }, []);
+
   const disconnect = useCallback(async () => {
     const wasConnected = roomRef.current !== null;
+    markIntentionalLeave();
     stopIdleDetection();
     connectionAttemptRef.current += 1;
     announceVoiceLeave();
@@ -814,7 +868,7 @@ export function useVoice(options?: UseVoiceOptions) {
     setExitNotice(null);
     setJoinFailure(null);
     if (wasConnected) playVoiceActionSound("leave");
-  }, [announceVoiceLeave, closeVoiceAudioContext, resetRoomState]);
+  }, [announceVoiceLeave, closeVoiceAudioContext, markIntentionalLeave, resetRoomState]);
 
   const captureSession = useCallback(
     (roomId: string): SessionSnapshot => ({
@@ -832,6 +886,7 @@ export function useVoice(options?: UseVoiceOptions) {
   );
 
   const leaveRoomQuietly = useCallback(async () => {
+    markIntentionalLeave();
     stopIdleDetection();
     const room = roomRef.current;
     connectionAttemptRef.current += 1;
@@ -841,7 +896,7 @@ export function useVoice(options?: UseVoiceOptions) {
     setConnectionState("connected");
     setActiveRoomId(null);
     resetRoomState();
-  }, [closeVoiceAudioContext, resetRoomState]);
+  }, [closeVoiceAudioContext, markIntentionalLeave, resetRoomState]);
 
   const parkSession = useCallback(
     async (park: (snapshot: SessionSnapshot) => void) => {
@@ -895,10 +950,32 @@ export function useVoice(options?: UseVoiceOptions) {
   }, []);
 
   const handleDisconnected = useCallback(
-    (reason: import("livekit-client").DisconnectReason | undefined) => {
+    (reason: import("livekit-client").DisconnectReason | undefined, wasReconnecting: boolean) => {
       stopIdleDetection();
       const roomId = activeRoomIdRef.current;
       const snapshot = roomId === null ? null : captureSession(roomId);
+      const canRejoin =
+        snapshot !== null &&
+        shouldAutoRejoinAfterDisconnect({
+          reason,
+          wasReconnecting,
+          intentionalDisconnect: intentionalDisconnectRef.current,
+          unmounted: unmountedRef.current,
+        });
+      if (canRejoin) {
+        const nextAttempts = nextTokenRejoinAttempts(tokenRejoinAttemptsRef.current, Date.now());
+        if (nextAttempts !== null) {
+          tokenRejoinAttemptsRef.current = nextAttempts;
+          void autoRejoinRef.current?.(snapshot.roomId, {
+            micEnabled: snapshot.micEnabled,
+            deafen: snapshot.deafen,
+            hardMuted: snapshot.hardMuted,
+            listenOnly: snapshot.listenOnly,
+          });
+          return;
+        }
+      }
+
       const route = disconnectRouteFor(reason, lastRemoteCountRef.current);
       setActiveRoomId(null);
       resetRoomState();
@@ -1013,11 +1090,22 @@ export function useVoice(options?: UseVoiceOptions) {
     idlePermissionGateRef.current?.request();
   }, []);
 
-  const connect = useCallback(
-    async (roomId: string, connectOptions?: ConnectOptions): Promise<boolean> => {
+  const joinRoom = useCallback(
+    async (
+      roomId: string,
+      connectOptions?: ConnectOptions,
+      isAutoRejoin = false,
+    ): Promise<boolean> => {
       primeVoiceSounds();
       requestIdlePermission();
       if (roomRef.current) await disconnect();
+      if (unmountedRef.current) return false;
+      intentionalDisconnectRef.current = false;
+      reconnectingRef.current = false;
+      if (!isAutoRejoin) tokenRejoinAttemptsRef.current = [];
+      tokenAbortRef.current?.abort();
+      const tokenController = new AbortController();
+      tokenAbortRef.current = tokenController;
       const attemptId = connectionAttemptRef.current + 1;
       connectionAttemptRef.current = attemptId;
 
@@ -1042,10 +1130,14 @@ export function useVoice(options?: UseVoiceOptions) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ room_id: roomId }),
+            signal: tokenController.signal,
           }),
           createKrispProcessor(),
         ]);
-        if (connectionAttemptRef.current !== attemptId) return false;
+        if (tokenAbortRef.current === tokenController) tokenAbortRef.current = null;
+        if (connectionAttemptRef.current !== attemptId || tokenController.signal.aborted) {
+          return false;
+        }
         const { Room, RoomEvent, ParticipantEvent, TrackEvent, Track } = client;
         const { token, url } = tokenResponse;
 
@@ -1077,6 +1169,7 @@ export function useVoice(options?: UseVoiceOptions) {
           Track,
           notificationsEnabledRef,
           roomRef,
+          reconnectingRef,
           voiceAudioContextRef,
           deafenRef,
           pushToTalkIdleRef,
@@ -1176,17 +1269,21 @@ export function useVoice(options?: UseVoiceOptions) {
         announceSkippedNoiseFilter();
         return true;
       } catch (err) {
+        if (tokenAbortRef.current === tokenController) tokenAbortRef.current = null;
         if (connectingRoom && roomRef.current === connectingRoom) roomRef.current = null;
         await connectingRoom?.disconnect().catch(() => undefined);
         preparedMicTrack?.stop();
         await closeVoiceAudioContext(attemptAudioContext);
-        if (connectionAttemptRef.current !== attemptId) return false;
-        joinErrorMessageRef.current = voiceJoinErrorMessageFor(err);
-        setJoinFailure(roomJoinFailureFor(roomId, err));
+        if (connectionAttemptRef.current !== attemptId || tokenController.signal.aborted) {
+          return false;
+        }
         setStatus("idle");
         setActiveRoomId(null);
         resetRoomState();
         roomRef.current = null;
+        if (isSessionRejected(err)) return false;
+        joinErrorMessageRef.current = voiceJoinErrorMessageFor(err);
+        setJoinFailure(roomJoinFailureFor(roomId, err));
         return false;
       }
     },
@@ -1227,6 +1324,14 @@ export function useVoice(options?: UseVoiceOptions) {
       resetRoomState,
     ],
   );
+
+  const connect = useCallback(
+    (roomId: string, connectOptions?: ConnectOptions) => joinRoom(roomId, connectOptions, false),
+    [joinRoom],
+  );
+
+  autoRejoinRef.current = (roomId: string, connectOptions?: ConnectOptions) =>
+    joinRoom(roomId, connectOptions, true);
 
   const returnToRoom = useCallback(async () => {
     const target = awayInfoRef.current ?? exitNoticeRef.current;
@@ -1413,23 +1518,27 @@ export function useVoice(options?: UseVoiceOptions) {
 
   useEffect(() => {
     const leaveOnPageHide = () => {
+      markIntentionalLeave();
       announceVoiceLeave();
       void roomRef.current?.disconnect().catch(() => undefined);
     };
 
     window.addEventListener("pagehide", leaveOnPageHide);
     return () => window.removeEventListener("pagehide", leaveOnPageHide);
-  }, [announceVoiceLeave]);
+  }, [announceVoiceLeave, markIntentionalLeave]);
 
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
+      markIntentionalLeave();
       connectionAttemptRef.current += 1;
       stopIdleDetection();
       void roomRef.current?.disconnect();
       void closeVoiceAudioContext();
       roomRef.current = null;
     };
-  }, [closeVoiceAudioContext]);
+  }, [closeVoiceAudioContext, markIntentionalLeave]);
 
   const displayedMutedParticipants = useMemo(
     () => visibleMutedParticipants(mutedParticipants, pushToTalkIdleParticipants),
