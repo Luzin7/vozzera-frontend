@@ -162,7 +162,7 @@ export function ParticipantMenu({
         >
           <div className="flex items-center gap-3 p-3.5">
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[calc(var(--radius-panel)-0.5rem)] font-mono text-sm font-semibold ${avatarColorClass(name)}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[calc(var(--radius-panel)-0.875rem)] font-mono text-sm font-semibold ${avatarColorClass(name)}`}
             >
               {initials(name)}
             </span>
