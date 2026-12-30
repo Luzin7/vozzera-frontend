@@ -10,7 +10,7 @@ import { ScreenSharePresets, Track } from "livekit-client";
 import {
   SCREEN_SHARE_ECHO_ACTIVE_WARNING,
   shouldShowScreenShareEchoWarning,
-} from "./screen-share-audio";
+} from "@/lib/vozzera/screen-share-audio";
 import {
   screenShareAudioCaptureOptions,
   screenShareProfileFor,
@@ -114,7 +114,6 @@ export function useScreenShare(): ScreenShareResult {
         Track.Source.ScreenShareAudio,
       );
       const showEchoWarning = shouldShowScreenShareEchoWarning({
-        mediaDevices: typeof navigator === "undefined" ? undefined : navigator.mediaDevices,
         audioTrack: audioPublication?.audioTrack?.mediaStreamTrack,
         videoTrack: track?.mediaStreamTrack,
       });
@@ -184,6 +183,10 @@ export function useScreenShare(): ScreenShareResult {
 
   const onLocalTrackUnpublished = useCallback(
     (publication: import("livekit-client").LocalTrackPublication) => {
+      if (publication.source === Track.Source.ScreenShareAudio) {
+        setEchoWarning(null);
+        return;
+      }
       if (publication.source !== Track.Source.ScreenShare) return;
 
       setSharingEnabled(false);

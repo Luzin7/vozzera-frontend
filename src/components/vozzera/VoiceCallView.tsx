@@ -471,13 +471,10 @@ export function VoiceCallView({
           </output>
         )}
         {screenShareEnabled && screenShareEchoWarning && (
-          <div
-            role="status"
-            className="flex shrink-0 items-center justify-center gap-2 bg-primary/10 px-4 py-2 text-xs font-normal text-foreground"
-          >
+          <output className="flex shrink-0 items-center justify-center gap-2 bg-primary/10 px-4 py-2 text-xs font-normal text-foreground">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
             <span>{screenShareEchoWarning}</span>
-          </div>
+          </output>
         )}
         {showHealth && (
           <div

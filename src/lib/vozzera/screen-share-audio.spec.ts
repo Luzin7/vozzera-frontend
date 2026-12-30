@@ -58,7 +58,6 @@ describe("shouldShowScreenShareEchoWarning", () => {
   it("stays silent when no screen share audio track was captured", () => {
     expect(
       shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(false),
         audioTrack: undefined,
       }),
     ).toBe(false);
@@ -67,7 +66,6 @@ describe("shouldShowScreenShareEchoWarning", () => {
   it("stays silent when sharing a single browser tab", () => {
     expect(
       shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(false),
         audioTrack: makeAudioTrack(false),
         videoTrack: makeVideoTrack("browser"),
       }),
@@ -77,44 +75,21 @@ describe("shouldShowScreenShareEchoWarning", () => {
   it("stays silent when browser confirms restrictOwnAudio is applied", () => {
     expect(
       shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(true),
         audioTrack: makeAudioTrack(true),
         videoTrack: makeVideoTrack("monitor"),
       }),
     ).toBe(false);
   });
 
-  it("stays silent when audio track confirms restrictOwnAudio even if support flag is missing", () => {
+  it("warns when restrictOwnAudio is not applied on the captured track", () => {
     expect(
       shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(false),
-        audioTrack: makeAudioTrack(true),
-        videoTrack: makeVideoTrack("monitor"),
-      }),
-    ).toBe(false);
-  });
-
-  it("warns when restrictOwnAudio is not supported", () => {
-    expect(
-      shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(false),
-        audioTrack: makeAudioTrack(undefined),
-        videoTrack: makeVideoTrack("monitor"),
-      }),
-    ).toBe(true);
-  });
-
-  it("warns when supported in navigator but not applied on the captured track", () => {
-    expect(
-      shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(true),
         audioTrack: makeAudioTrack(false),
         videoTrack: makeVideoTrack("monitor"),
       }),
     ).toBe(true);
     expect(
       shouldShowScreenShareEchoWarning({
-        mediaDevices: makeMediaDevices(true),
         audioTrack: makeAudioTrack(undefined),
         videoTrack: makeVideoTrack("window"),
       }),

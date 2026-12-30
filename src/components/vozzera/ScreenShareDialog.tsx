@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +46,11 @@ const INTENT_OPTIONS: IntentOption[] = [
   },
 ];
 
+function readRestrictOwnAudioSupport(): boolean {
+  if (typeof navigator === "undefined") return true;
+  return isRestrictOwnAudioSupported(navigator.mediaDevices);
+}
+
 export function ScreenShareDialog({
   open,
   onOpenChange,
@@ -56,11 +61,7 @@ export function ScreenShareDialog({
   onStart: (intent: ScreenShareIntent) => void;
 }>) {
   const [intent, setIntent] = useState<ScreenShareIntent>("video");
-  const [restrictOwnAudioSupported, setRestrictOwnAudioSupported] = useState(true);
-
-  useEffect(() => {
-    setRestrictOwnAudioSupported(isRestrictOwnAudioSupported(navigator.mediaDevices));
-  }, []);
+  const [restrictOwnAudioSupported] = useState(readRestrictOwnAudioSupport);
 
   const start = () => {
     onStart(intent);
@@ -104,16 +105,13 @@ export function ScreenShareDialog({
         </RadioGroup>
 
         {!restrictOwnAudioSupported && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-lg bg-primary/10 px-3 py-2.5 text-xs leading-relaxed font-normal text-foreground"
-          >
+          <output className="flex items-start gap-2.5 rounded-lg bg-primary/10 px-3 py-2.5 text-xs leading-relaxed font-normal text-foreground">
             <AlertTriangle
               className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
               aria-hidden="true"
             />
             <span>{SCREEN_SHARE_ECHO_DIALOG_WARNING}</span>
-          </div>
+          </output>
         )}
 
         <p className="text-xs text-muted-foreground">

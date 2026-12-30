@@ -131,6 +131,28 @@ describe("useScreenShare echo warning", () => {
     expect(result.current.echoWarning).toBeNull();
   });
 
+  it("clears the echo warning without stopping video share when screen share audio is unpublished", async () => {
+    stubSupportedConstraints(false);
+    const room = makeRoom({ audioRestrictOwnAudio: undefined, displaySurface: "monitor" });
+    const { result } = renderHook(() => useScreenShare());
+
+    await act(async () => {
+      await result.current.setScreenShare(room, true, "video");
+    });
+    expect(result.current.echoWarning).toBe(SCREEN_SHARE_ECHO_ACTIVE_WARNING);
+    expect(result.current.screenShareEnabled).toBe(true);
+    expect(result.current.localPreview).not.toBeNull();
+
+    act(() => {
+      result.current.onLocalTrackUnpublished({
+        source: Track.Source.ScreenShareAudio,
+      } as LocalTrackPublication);
+    });
+    expect(result.current.echoWarning).toBeNull();
+    expect(result.current.screenShareEnabled).toBe(true);
+    expect(result.current.localPreview).not.toBeNull();
+  });
+
   it("keeps the warning silent when no audio track is captured or a browser tab is shared", async () => {
     stubSupportedConstraints(false);
     const noAudioRoom = makeRoom({ includeAudio: false, displaySurface: "monitor" });

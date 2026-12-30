@@ -43,17 +43,14 @@ export function isRestrictOwnAudioApplied(
 }
 
 export function shouldShowScreenShareEchoWarning({
-  mediaDevices,
   audioTrack,
   videoTrack,
 }: {
-  mediaDevices: ScreenShareMediaDevices | undefined;
   audioTrack: ScreenShareAudioTrackLike | undefined;
   videoTrack?: ScreenShareVideoTrackLike | undefined;
 }): boolean {
   if (!audioTrack) return false;
   if (videoTrack?.getSettings?.().displaySurface === "browser") return false;
   if (isRestrictOwnAudioApplied(audioTrack)) return false;
-  if (!isRestrictOwnAudioSupported(mediaDevices)) return true;
-  return !isRestrictOwnAudioApplied(audioTrack);
+  return true;
 }
