@@ -193,3 +193,78 @@ describe("user.profile.updated frame", () => {
     });
   });
 });
+
+describe("reaction frames", () => {
+  const roomId = "00000000-0000-4000-8000-000000000001";
+  const messageId = "00000000-0000-4000-8000-000000000002";
+  const userId = "00000000-0000-4000-8000-000000000003";
+  const serverTs = "2026-11-05T12:00:00.000Z";
+
+  const makeFrame = (type: "reaction_added" | "reaction_removed", count: number) => ({
+    v: 1,
+    type,
+    topic: `room:${roomId}`,
+    ts: serverTs,
+    data: {
+      message_id: messageId,
+      emoji: "🔥",
+      user_id: userId,
+      username: "luan",
+      count,
+    },
+  });
+
+  it("parses reaction_added and reaction_removed", () => {
+    expect(outboundFrameSchema.parse(makeFrame("reaction_added", 2))).toEqual({
+      type: "reaction",
+      action: "added",
+      room_id: roomId,
+      message_id: messageId,
+      emoji: "🔥",
+      user_id: userId,
+      username: "luan",
+      count: 2,
+    });
+    expect(outboundFrameSchema.parse(makeFrame("reaction_removed", 1))).toEqual({
+      type: "reaction",
+      action: "removed",
+      room_id: roomId,
+      message_id: messageId,
+      emoji: "🔥",
+      user_id: userId,
+      username: "luan",
+      count: 1,
+    });
+    expect(KNOWN_OUTBOUND_TYPES.has("reaction_added")).toBe(true);
+    expect(KNOWN_OUTBOUND_TYPES.has("reaction_removed")).toBe(true);
+  });
+
+  it("parses reactions inside message.created and defaults to empty array", () => {
+    const base = {
+      v: 1,
+      type: "message.created",
+      topic: `room:${roomId}`,
+      ts: serverTs,
+      data: {
+        id: messageId,
+        room_id: roomId,
+        user_id: userId,
+        username: "luan",
+        content: "oi",
+        created_at: serverTs,
+      },
+    };
+    expect(outboundFrameSchema.parse(base)).toMatchObject({ reactions: [] });
+    expect(
+      outboundFrameSchema.parse({
+        ...base,
+        data: {
+          ...base.data,
+          reactions: [{ emoji: "👍", count: 1, user_ids: [userId] }],
+        },
+      }),
+    ).toMatchObject({
+      reactions: [{ emoji: "👍", count: 1, user_ids: [userId] }],
+    });
+  });
+});

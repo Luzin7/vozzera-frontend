@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useOnline } from "@/hooks/useOnline";
 import { totalUnread, shouldShowReconnectingBanner, typingIndicatorText } from "@/lib/vozzera/chat";
@@ -87,6 +88,13 @@ const notifyError = (message: string) => toast.error(message, { id: message });
 const offlineBanner = "Você está offline. A conexão volta sozinha.";
 const voiceChatDockClassName = { main: "min-h-0 flex-1 md:hidden", aside: "hidden md:flex" };
 const mobileCallTitle = "Chamada de voz";
+
+function voiceChatHeaderLabel(open: boolean, unreadCount: number): string {
+  if (open) return "Fechar chat da chamada";
+  if (unreadCount === 1) return "Abrir chat da chamada (1 não lida)";
+  if (unreadCount > 1) return `Abrir chat da chamada (${unreadCount} não lidas)`;
+  return "Abrir chat da chamada";
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -147,10 +155,12 @@ function Index() {
     applyOwnProfile,
     socketStatus,
     openRoom,
+    setVoiceChatVisible,
     createRoom,
     updateRoom,
     deleteRoom,
     deleteMessage,
+    toggleReaction,
     logout,
     authenticate,
     dismissBanner,
@@ -219,6 +229,13 @@ function Index() {
     [deleteMessage],
   );
 
+  const handleToggleReaction = useCallback(
+    (roomId: string, messageId: string, emoji: string) => {
+      void toggleReaction(roomId, messageId, emoji);
+    },
+    [toggleReaction],
+  );
+
   const handleSendMessage = useCallback(
     (content: string, attachmentIds?: string[]) => {
       if (!activeRoom) return;
@@ -233,12 +250,13 @@ function Index() {
       setSidebarOpen(false);
       setVisibleVoiceRoomId(null);
       setVoiceChatOpen(false);
+      setVoiceChatVisible(false);
       setSettingsRoomId(null);
       setSearchQuery("");
       cancelReply();
       void openRoom(room);
     },
-    [openRoom, cancelReply],
+    [openRoom, cancelReply, setVoiceChatVisible],
   );
 
   const handleRoomMention = useCallback(
@@ -255,12 +273,20 @@ function Index() {
       dismissBanner();
       setVisibleVoiceRoomId(room.id);
       setVoiceChatOpen(false);
+      setVoiceChatVisible(false);
       setSettingsRoomId(null);
       if (voiceActiveRoomId === room.id) return;
       if (voiceAwayRoomId === room.id || voiceExitNoticeRoomId === room.id) return;
       void connect(room.id);
     },
-    [dismissBanner, voiceActiveRoomId, voiceAwayRoomId, voiceExitNoticeRoomId, connect],
+    [
+      dismissBanner,
+      voiceActiveRoomId,
+      voiceAwayRoomId,
+      voiceExitNoticeRoomId,
+      connect,
+      setVoiceChatVisible,
+    ],
   );
 
   const handleOpenVoiceChat = useCallback(
@@ -269,9 +295,10 @@ function Index() {
       setVisibleVoiceRoomId(room.id);
       const next = !(voiceChatOpen && visibleVoiceRoomId === room.id);
       setVoiceChatOpen(next);
+      setVoiceChatVisible(next);
       if (next) void openRoom(room);
     },
-    [voiceChatOpen, visibleVoiceRoomId, openRoom],
+    [voiceChatOpen, visibleVoiceRoomId, openRoom, setVoiceChatVisible],
   );
 
   const handleRevealVoiceRoom = useCallback(
@@ -321,8 +348,9 @@ function Index() {
   const handleLeaveVoice = useCallback(() => {
     setVisibleVoiceRoomId(null);
     setVoiceChatOpen(false);
+    setVoiceChatVisible(false);
     void disconnect();
-  }, [disconnect]);
+  }, [disconnect, setVoiceChatVisible]);
 
   const handleToggleScreenShare = useCallback(() => {
     if (screenShareEnabled) {
@@ -492,8 +520,9 @@ function Index() {
 
     setVisibleVoiceRoomId(null);
     setVoiceChatOpen(false);
+    setVoiceChatVisible(false);
     void disconnect();
-  }, [rooms, voiceActiveRoomId, disconnect]);
+  }, [rooms, voiceActiveRoomId, disconnect, setVoiceChatVisible]);
 
   useEffect(() => {
     const parkedRoomId = voiceAwayRoomId ?? voiceExitNoticeRoomId ?? voiceJoinFailureRoomId;
@@ -675,6 +704,8 @@ function Index() {
     return <EmailRequiredScreen onUpdateEmail={updateEmail} onLogout={handleLogout} />;
   }
 
+  const voiceUnread = visibleVoiceRoom ? (unread[visibleVoiceRoom.id] ?? 0) : 0;
+
   const voiceChatDock =
     voiceChatSlot && visibleVoiceRoom ? (
       <VoiceChatDock
@@ -686,11 +717,16 @@ function Index() {
         loading={voiceChatLoading}
         typingText={voiceChatTypingText}
         canModerateMessages={canModerateMessages}
+        currentUserId={currentUserId}
         disabled={socketStatus !== "open"}
         onDelete={handleDeleteMessage}
+        onToggleReaction={handleToggleReaction}
         onSend={handleSendVoiceMessage}
         onTypingChange={setTyping}
-        onClose={() => setVoiceChatOpen(false)}
+        onClose={() => {
+          setVoiceChatOpen(false);
+          setVoiceChatVisible(false);
+        }}
         historyFailed={historyStatus[visibleVoiceRoom.id] === "failed"}
         onRetryHistory={retryHistory}
         olderHistory={olderHistory[visibleVoiceRoom.id]}
@@ -785,12 +821,23 @@ function Index() {
                 {visibleVoiceRoom && voiceActiveRoomId === visibleVoiceRoom.id && (
                   <button
                     type="button"
-                    className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className={cn(
+                      "relative flex h-11 w-11 items-center justify-center rounded-md hover:bg-muted hover:text-foreground",
+                      voiceChatOpen || voiceUnread > 0 ? "text-primary" : "text-muted-foreground",
+                    )}
                     onClick={() => handleOpenVoiceChat(visibleVoiceRoom)}
-                    aria-label={voiceChatOpen ? "Fechar chat da chamada" : "Abrir chat da chamada"}
+                    aria-label={voiceChatHeaderLabel(voiceChatOpen, voiceUnread)}
                     aria-pressed={voiceChatOpen}
                   >
                     <MessageSquare className="h-5 w-5" />
+                    {voiceUnread > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium leading-none tabular-nums text-primary-foreground"
+                      >
+                        {voiceUnread > 99 ? "99+" : voiceUnread}
+                      </span>
+                    )}
                   </button>
                 )}
                 {searchVisible && (
@@ -946,8 +993,10 @@ function Index() {
                   roomName={activeRoom.name}
                   typingText={typingText}
                   canModerateMessages={canModerateMessages}
+                  currentUserId={currentUserId}
                   onDelete={handleDeleteMessage}
                   onReply={startReply}
+                  onToggleReaction={handleToggleReaction}
                   onRoomClick={handleRoomMention}
                   unreadMarkerMessageId={
                     unreadMarker?.roomId === activeRoom.id ? unreadMarker.messageId : null

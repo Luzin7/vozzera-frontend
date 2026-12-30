@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  addReaction,
   advanceSessionEpoch,
   api,
   ApiError,
@@ -17,6 +18,7 @@ import {
   parseNextBefore,
   probeCurrentUser,
   register,
+  removeReaction,
   requestPasswordReset,
   resetPassword,
   savePushSubscription,
@@ -664,6 +666,47 @@ describe("push API", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ endpoint: "https://push.test/1" }),
         signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+});
+
+describe("message reactions api", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts and deletes reactions with json content-type", async () => {
+    const summary = { emoji: "🔥", count: 1, user_ids: ["u1"] };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(summary), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ emoji: "🔥", count: 0, user_ids: [] }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(addReaction("r1", "m1", "🔥")).resolves.toEqual(summary);
+    await expect(removeReaction("r1", "m1", "🔥")).resolves.toEqual({
+      emoji: "🔥",
+      count: 0,
+      user_ids: [],
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("/api/rooms/r1/messages/m1/reactions"),
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emoji: "🔥" }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("/api/rooms/r1/messages/m1/reactions"),
+      expect.objectContaining({
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emoji: "🔥" }),
       }),
     );
   });

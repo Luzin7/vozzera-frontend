@@ -238,4 +238,33 @@ describe("MessageComposer reply banner", () => {
 
     expect(view.getByText("resenha")).toBeTruthy();
   });
+
+  it("renders safe links inside the reply banner", () => {
+    const replyingTo: ChatMessage = {
+      id: "message",
+      roomId: "room",
+      userId: "user",
+      username: "bia",
+      content: "Veja [a doc](https://vozzera.app/docs)",
+      createdAt: "2026-01-01T12:00:00Z",
+      updatedAt: "",
+      replyTo: null,
+    };
+    const view = render(
+      createElement(MessageComposer, {
+        roomId: "room",
+        roomName: "geral",
+        drafts: createDraftStore(),
+        disabled: false,
+        onSend: vi.fn(),
+        onTypingChange: vi.fn(),
+        replyingTo,
+      }),
+    );
+
+    const link = view.getByRole("link", { name: "a doc" });
+    expect(link.getAttribute("href")).toBe("https://vozzera.app/docs");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  });
 });

@@ -98,6 +98,12 @@ const replyPreview = z.object({
   content: z.string(),
 });
 
+const reactionSummary = z.object({
+  emoji: z.string(),
+  count: z.number(),
+  user_ids: z.array(uuid),
+});
+
 const messageCreatedData = z.object({
   id: uuid,
   room_id: uuid,
@@ -119,6 +125,15 @@ const messageCreatedData = z.object({
       }),
     )
     .default([]),
+  reactions: z.array(reactionSummary).default([]),
+});
+
+const reactionData = z.object({
+  message_id: uuid,
+  emoji: z.string(),
+  user_id: uuid,
+  username: z.string(),
+  count: z.number(),
 });
 
 const messageUpdatedData = z.object({
@@ -192,6 +207,22 @@ const messageDeletedFrame = envelope("message.deleted", roomTopic, messageDelete
     updated_at: frame.ts,
   }),
 );
+
+const reactionFrame = z
+  .union([
+    envelope("reaction_added", roomTopic, reactionData),
+    envelope("reaction_removed", roomTopic, reactionData),
+  ])
+  .transform((frame): OutboundEvent => ({
+    type: "reaction",
+    action: frame.type === "reaction_added" ? "added" : "removed",
+    room_id: roomIdFromTopic(frame.topic),
+    message_id: frame.data.message_id,
+    emoji: frame.data.emoji,
+    user_id: frame.data.user_id,
+    username: frame.data.username,
+    count: frame.data.count,
+  }));
 
 const typingFrame = z
   .union([
@@ -337,6 +368,7 @@ export const outboundFrameSchema = z.union([
   messageCreatedFrame,
   messageUpdatedFrame,
   messageDeletedFrame,
+  reactionFrame,
   typingFrame,
   presenceFrame,
   profileUpdatedFrame,

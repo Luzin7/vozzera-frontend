@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { shouldShowCharCounter, shouldShowSendHint } from "@/lib/vozzera/composer-hints";
 import { composerPlaceholder } from "@/lib/vozzera/composer-placeholder";
 import type { DraftStore } from "@/lib/vozzera/message-display";
-import { replyPreviewText } from "@/lib/vozzera/reply-preview";
+import { ReplyPreviewContent } from "@/components/vozzera/ReplyPreviewContent";
 import { shouldCancelReplyOnKey } from "@/lib/vozzera/reply-target";
 import { useImageUploads } from "@/lib/vozzera/use-image-uploads";
 import { MAX_MESSAGE_LENGTH } from "@/lib/vozzera/types";
@@ -116,7 +116,9 @@ export const MessageComposer = memo(function MessageComposer({
           <Reply className="h-3.5 w-3.5 shrink-0 text-amber" />
           <div className="min-w-0 flex-1 text-xs">
             <p className="truncate font-medium text-ink1">Respondendo a @{replyingTo.username}</p>
-            <p className="truncate text-ink2">{replyPreviewText(replyingTo.content)}</p>
+            <p className="truncate text-ink2">
+              <ReplyPreviewContent content={replyingTo.content} />
+            </p>
           </div>
           {canCancelReply && (
             <Button

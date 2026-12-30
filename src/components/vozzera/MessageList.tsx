@@ -31,6 +31,26 @@ function olderStatusText(history: OlderHistory): string {
   return "";
 }
 
+const MAX_JUMP_LOAD_PAGES = 5;
+const JUMP_HIGHLIGHT_MS = 1600;
+const MISSING_REPLY_TOAST = "Mensagem original não encontrada ou removida";
+
+function findMessageElement(container: HTMLElement | null, messageId: string): HTMLElement | null {
+  if (!container) return null;
+  for (const element of Array.from(container.querySelectorAll<HTMLElement>("[data-message-id]"))) {
+    if (element.dataset["messageId"] === messageId) return element;
+  }
+  return null;
+}
+
+type PendingJump = {
+  targetId: string;
+  roomId: string;
+  pagesRequested: number;
+  sawLoading: boolean;
+  requestedCursor: string;
+};
+
 export const MessageList = memo(function MessageList({
   messages,
   loading,
@@ -38,8 +58,10 @@ export const MessageList = memo(function MessageList({
   roomName,
   typingText,
   canModerateMessages,
+  currentUserId = null,
   onDelete,
   onReply,
+  onToggleReaction,
   onRoomClick,
   unreadMarkerMessageId,
   onUnreadMarkerRead,
@@ -57,8 +79,10 @@ export const MessageList = memo(function MessageList({
   roomName: string;
   typingText: string | null;
   canModerateMessages: boolean;
+  currentUserId?: string | null | undefined;
   onDelete: (message: ChatMessage) => void;
   onReply?: (message: ChatMessage) => void;
+  onToggleReaction?: ((roomId: string, messageId: string, emoji: string) => void) | undefined;
   onRoomClick: ((roomName: string) => void) | undefined;
   unreadMarkerMessageId?: string | null;
   onUnreadMarkerRead?: (roomId: string) => void;
@@ -66,7 +90,7 @@ export const MessageList = memo(function MessageList({
   onRetryHistory?: (roomId: string) => void;
   editLastRequest?: number;
   olderHistory?: OlderHistory | undefined;
-  onLoadOlder?: ((roomId: string) => void) | undefined;
+  onLoadOlder?: ((roomId: string) => Promise<void> | void) | undefined;
   searchQuery?: string;
   showEmptyMascot?: boolean;
 }>) {
@@ -74,6 +98,7 @@ export const MessageList = memo(function MessageList({
   const [editContent, setEditContent] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 
   const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(null);
   const [olderEnabled, setOlderEnabled] = useState(false);
@@ -84,18 +109,24 @@ export const MessageList = memo(function MessageList({
     height: number;
   } | null>(null);
   const unreadMarkerRef = useRef<HTMLLIElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const stuckToBottomRef = useRef(true);
   const editContentRef = useRef(editContent);
   const savingEditRef = useRef(false);
   const messagesRef = useRef(messages);
+  const olderHistoryRef = useRef(olderHistory);
+  const pendingJumpRef = useRef<PendingJump | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handledEditRequestRef = useRef(editLastRequest);
   const editingIdRef = useRef(editingMessageId);
   const focusAfterEditRef = useRef<string | null>(null);
   const username = useAuth().username;
 
+  scrollContainerRef.current = scrollContainer;
   editContentRef.current = editContent;
   editingIdRef.current = editingMessageId;
   messagesRef.current = messages;
+  olderHistoryRef.current = olderHistory;
 
   const scrollToBottom = useCallback(() => {
     if (!scrollContainer) return;
@@ -104,6 +135,100 @@ export const MessageList = memo(function MessageList({
     stuckToBottomRef.current = true;
     setShowJumpToLatest(false);
   }, [scrollContainer]);
+
+  const highlightAndScroll = useCallback((targetId: string): boolean => {
+    const element = findMessageElement(scrollContainerRef.current, targetId);
+    if (!element) return false;
+
+    stuckToBottomRef.current = false;
+    element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    element.focus({ preventScroll: true });
+    setHighlightedMessageId(targetId);
+
+    if (highlightTimerRef.current !== null) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => {
+      highlightTimerRef.current = null;
+      setHighlightedMessageId(null);
+    }, JUMP_HIGHLIGHT_MS);
+    return true;
+  }, []);
+
+  const handleJumpToMessage = useCallback(
+    (targetId: string) => {
+      if (highlightAndScroll(targetId)) return;
+
+      const history = olderHistoryRef.current;
+      if (!onLoadOlder || !history || history.nextBefore === null || history.failed) {
+        toast(MISSING_REPLY_TOAST, { id: "reply-target-missing" });
+        return;
+      }
+
+      pendingJumpRef.current = {
+        targetId,
+        roomId,
+        pagesRequested: 1,
+        sawLoading: false,
+        requestedCursor: history.nextBefore,
+      };
+      void onLoadOlder(roomId);
+    },
+    [highlightAndScroll, onLoadOlder, roomId],
+  );
+
+  useEffect(() => {
+    return () => {
+      pendingJumpRef.current = null;
+      setHighlightedMessageId(null);
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    };
+  }, [roomId]);
+
+  useEffect(() => {
+    const pending = pendingJumpRef.current;
+    if (!pending) return;
+
+    if (pending.roomId !== roomId) {
+      pendingJumpRef.current = null;
+      return;
+    }
+
+    if (messages.some((message) => message.id === pending.targetId)) {
+      pendingJumpRef.current = null;
+      highlightAndScroll(pending.targetId);
+      return;
+    }
+
+    if (!olderHistory) return;
+    if (olderHistory.loading) {
+      pending.sawLoading = true;
+      return;
+    }
+
+    const settled =
+      olderHistory.failed ||
+      olderHistory.nextBefore !== pending.requestedCursor ||
+      pending.sawLoading;
+    if (!settled) return;
+
+    if (
+      olderHistory.failed ||
+      olderHistory.nextBefore === null ||
+      olderHistory.nextBefore === pending.requestedCursor ||
+      pending.pagesRequested >= MAX_JUMP_LOAD_PAGES
+    ) {
+      pendingJumpRef.current = null;
+      toast(MISSING_REPLY_TOAST, { id: "reply-target-missing" });
+      return;
+    }
+
+    pending.pagesRequested += 1;
+    pending.sawLoading = false;
+    pending.requestedCursor = olderHistory.nextBefore;
+    void onLoadOlder?.(roomId);
+  }, [messages, olderHistory, roomId, highlightAndScroll, onLoadOlder]);
 
   const handleScroll = useCallback(() => {
     if (!scrollContainer) return;
@@ -175,7 +300,7 @@ export const MessageList = memo(function MessageList({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onLoadOlder(roomId);
+        if (entries.some((entry) => entry.isIntersecting)) void onLoadOlder(roomId);
       },
       { root: scrollContainer, rootMargin: "200px 0px 0px 0px" },
     );
@@ -280,6 +405,13 @@ export const MessageList = memo(function MessageList({
       void editMessage(messageId);
     },
     [editMessage],
+  );
+
+  const handleToggleReaction = useCallback(
+    (message: ChatMessage, emoji: string) => {
+      onToggleReaction?.(roomId, message.id, emoji);
+    },
+    [onToggleReaction, roomId],
   );
 
   const searchTerm = searchQuery.trim();
@@ -437,9 +569,13 @@ export const MessageList = memo(function MessageList({
                   canDeleteMessage={canDeleteMessage}
                   isEditing={isEditing}
                   editContent={isEditing ? editContent : ""}
+                  currentUserId={currentUserId}
+                  highlighted={highlightedMessageId === message.id}
                   onStartEdit={startEditing}
                   onRequestDelete={setDeleteTarget}
                   onReply={onReply}
+                  onToggleReaction={onToggleReaction ? handleToggleReaction : undefined}
+                  onJumpToMessage={handleJumpToMessage}
                   onEditContentChange={handleEditContentChange}
                   onSaveEdit={handleSaveEdit}
                   onCancelEdit={cancelEditing}

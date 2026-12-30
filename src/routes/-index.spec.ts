@@ -90,6 +90,8 @@ const { chat, voice, voiceRoom, widthListeners, callView } = vi.hoisted(() => {
       notificationsEnabled: true,
       soundEnabled: true,
       openRoom: vi.fn(),
+      setVoiceChatVisible: vi.fn(),
+      toggleReaction: vi.fn(),
       sendMessage: vi.fn(),
       setTyping: vi.fn(),
       showBanner: vi.fn(),
@@ -627,5 +629,19 @@ describe("room deep link and service worker OPEN_ROOM", () => {
     } finally {
       voice.activeRoomId = previousActiveVoiceRoomId;
     }
+  });
+});
+
+describe("call header unread badge", () => {
+  afterEach(() => {
+    chat.unread = {};
+  });
+
+  it("highlights the header chat button and shows the unread count", () => {
+    chat.unread = { "voice-1": 4 };
+    renderCallAt(1024);
+    const button = screen.getByRole("button", { name: "Abrir chat da chamada (4 não lidas)" });
+    expect(button.className).toContain("text-primary");
+    expect(within(button).getByText("4")).toBeTruthy();
   });
 });

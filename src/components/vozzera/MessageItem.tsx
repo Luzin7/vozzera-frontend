@@ -1,7 +1,10 @@
-import { memo, useEffect, useLayoutEffect, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ProfileAvatar } from "@/components/vozzera/ProfileAvatar";
 import { ProfileCardTrigger } from "@/components/vozzera/ProfileCardTrigger";
+import { ReactionPicker } from "@/components/vozzera/ReactionPicker";
+import { ReplyPreviewContent } from "@/components/vozzera/ReplyPreviewContent";
+import { cn } from "@/lib/utils";
 import {
   editorKeyAction,
   formatEditedAt,
@@ -9,6 +12,7 @@ import {
   formatMessageTime,
   wasEdited,
 } from "@/lib/vozzera/message-display";
+import { hasReacted, QUICK_REACTION_EMOJIS } from "@/lib/vozzera/reactions";
 import type { ChatMessage } from "@/lib/vozzera/types";
 import { Check, CornerUpLeft, MoreHorizontal, Pen, Reply, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,12 +20,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { MessageImages } from "@/components/vozzera/MessageImages";
 import { Markdown } from "@/components/vozzera/Markdown";
-import { replyPreviewText } from "@/lib/vozzera/reply-preview";
 
 function EditedLabel({ message }: Readonly<{ message: ChatMessage }>) {
   if (!wasEdited(message)) return null;
@@ -117,6 +121,7 @@ function MessageActions({
   isOwnMessage,
   canReply,
   canDeleteMessage,
+  onReact,
   onReply,
   onEdit,
   onDelete,
@@ -124,6 +129,7 @@ function MessageActions({
   isOwnMessage: boolean;
   canReply: boolean;
   canDeleteMessage: boolean;
+  onReact?: ((emoji: string) => void) | undefined;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -155,6 +161,23 @@ function MessageActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onCloseAutoFocus={replyAfterMenuCloses}>
+          {onReact && (
+            <>
+              <div className="grid grid-cols-4 gap-0.5 px-1 py-0.5" aria-label="Reações rápidas">
+                {QUICK_REACTION_EMOJIS.map((emoji) => (
+                  <DropdownMenuItem
+                    key={emoji}
+                    onSelect={() => onReact(emoji)}
+                    className="h-8 w-8 cursor-pointer justify-center p-0 text-base"
+                    aria-label={`Reagir com ${emoji}`}
+                  >
+                    {emoji}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {canReply && (
             <DropdownMenuItem onClick={chooseReply}>
               <Reply className="h-4 w-4" />
@@ -186,6 +209,9 @@ function DesktopMessageActions({
   isOwnMessage,
   canReply,
   canDeleteMessage,
+  pickerOpen,
+  onPickerOpenChange,
+  onReact,
   onReply,
   onEdit,
   onDelete,
@@ -193,12 +219,27 @@ function DesktopMessageActions({
   isOwnMessage: boolean;
   canReply: boolean;
   canDeleteMessage: boolean;
+  pickerOpen: boolean;
+  onPickerOpenChange: (open: boolean) => void;
+  onReact?: ((emoji: string) => void) | undefined;
   onReply: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }>) {
   return (
-    <div className="pointer-events-none absolute right-1 top-1 z-20 hidden select-none gap-1 rounded-[12px] bg-panel/95 p-0.5 opacity-0 shadow-sheen backdrop-blur-sm transition-opacity md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100 md:group-focus-within:pointer-events-auto md:focus-within:opacity-100">
+    <div
+      className={cn(
+        "pointer-events-none absolute right-1 top-1 z-20 hidden select-none gap-1 rounded-[12px] bg-panel/95 p-0.5 opacity-0 shadow-sheen backdrop-blur-sm transition-opacity md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100 md:group-focus-within:pointer-events-auto md:focus-within:opacity-100",
+        pickerOpen && "md:pointer-events-auto md:opacity-100",
+      )}
+    >
+      {onReact && (
+        <ReactionPicker
+          onSelect={onReact}
+          onOpenChange={onPickerOpenChange}
+          triggerClassName="h-7 w-7 rounded-[10px] bg-transparent text-ink2 hover:bg-raised hover:text-ink1"
+        />
+      )}
       {canReply && (
         <Button
           variant="ghost"
@@ -241,9 +282,13 @@ type MessageItemProps = Readonly<{
   canDeleteMessage: boolean;
   isEditing: boolean;
   editContent: string;
+  currentUserId?: string | null | undefined;
+  highlighted?: boolean | undefined;
   onStartEdit: (message: ChatMessage) => void;
   onRequestDelete: (message: ChatMessage) => void;
   onReply?: ((message: ChatMessage) => void) | undefined;
+  onToggleReaction?: ((message: ChatMessage, emoji: string) => void) | undefined;
+  onJumpToMessage?: ((messageId: string) => void) | undefined;
   onEditContentChange: (content: string) => void;
   onSaveEdit: (messageId: string) => void;
   onCancelEdit: () => void;
@@ -258,22 +303,36 @@ export const MessageItem = memo(function MessageItem({
   canDeleteMessage,
   isEditing,
   editContent,
+  currentUserId = null,
+  highlighted = false,
   onStartEdit,
   onRequestDelete,
   onReply,
+  onToggleReaction,
+  onJumpToMessage,
   onEditContentChange,
   onSaveEdit,
   onCancelEdit,
   onRoomClick,
 }: MessageItemProps) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const canReply = onReply !== undefined;
-  const hasActions = !isEditing && (canReply || canDeleteMessage);
+  const canReact = onToggleReaction !== undefined;
+  const canJump = onJumpToMessage !== undefined;
+  const reactions = message.reactions ?? [];
+  const hasActions = !isEditing && (canReact || canReply || canDeleteMessage);
+  const replyTo = message.replyTo;
 
   return (
     <li
       data-message-id={message.id}
       tabIndex={-1}
-      className={`rounded-[12px] ${grouped ? "" : "pt-4"} ${!isLast ? "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]" : ""}`}
+      className={cn(
+        "rounded-[12px] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        !grouped && "pt-4",
+        !isLast && "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]",
+        highlighted && "bg-primary/10 ring-1 ring-primary/50",
+      )}
     >
       <div className="group relative flex gap-3 rounded-[12px] px-1 py-0.5 transition-colors hover:z-10 hover:bg-hover/70 sm:gap-4 sm:px-2">
         <div className="w-10 shrink-0">
@@ -330,20 +389,40 @@ export const MessageItem = memo(function MessageItem({
               isOwnMessage={isOwnMessage}
               canReply={canReply}
               canDeleteMessage={canDeleteMessage}
+              pickerOpen={pickerOpen}
+              onPickerOpenChange={setPickerOpen}
+              onReact={canReact ? (emoji) => onToggleReaction(message, emoji) : undefined}
               onReply={() => onReply?.(message)}
               onEdit={() => onStartEdit(message)}
               onDelete={() => onRequestDelete(message)}
             />
           )}
 
-          {message.replyTo && (
-            <div className="mb-1 flex min-w-0 max-w-full items-center gap-1.5 text-xs">
-              <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden="true" />
-              <span className="max-w-[40%] shrink-0 truncate font-mono font-medium text-ink2">
-                @{message.replyTo.username}
+          {replyTo && (
+            <div
+              className={cn(
+                "relative mb-1 flex min-w-0 max-w-full items-center gap-1.5 rounded-[10px] text-xs",
+                canJump &&
+                  "-mx-1 px-1 py-0.5 transition-colors hover:bg-hover/80 motion-reduce:transition-none",
+              )}
+            >
+              {canJump && (
+                <button
+                  type="button"
+                  aria-label={`Ir para mensagem de @${replyTo.username}`}
+                  onClick={() => onJumpToMessage(replyTo.id)}
+                  className="absolute inset-0 cursor-pointer rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              )}
+              <CornerUpLeft
+                className="pointer-events-none h-3.5 w-3.5 shrink-0 text-ink3"
+                aria-hidden="true"
+              />
+              <span className="pointer-events-none max-w-[40%] shrink-0 truncate font-mono font-medium text-ink2">
+                @{replyTo.username}
               </span>
-              <span className="min-w-0 flex-1 truncate text-ink3">
-                {replyPreviewText(message.replyTo.content)}
+              <span className="pointer-events-none min-w-0 flex-1 truncate text-ink3">
+                <ReplyPreviewContent content={replyTo.content} />
               </span>
             </div>
           )}
@@ -368,12 +447,49 @@ export const MessageItem = memo(function MessageItem({
                   <MessageImages attachments={message.attachments} />
                 </div>
               )}
+              {reactions.length > 0 && (
+                <fieldset
+                  className="m-0 mt-1.5 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0"
+                  aria-label="Reações"
+                >
+                  {reactions.map((reaction) => {
+                    const reacted = hasReacted(reaction, currentUserId);
+                    return (
+                      <button
+                        key={reaction.emoji}
+                        type="button"
+                        disabled={!canReact}
+                        aria-pressed={reacted}
+                        aria-label={`${reaction.emoji} ${reaction.count}${reacted ? ", você reagiu" : ""}`}
+                        onClick={() => onToggleReaction?.(message, reaction.emoji)}
+                        className={cn(
+                          "inline-flex h-6 cursor-pointer items-center gap-1 rounded-[10px] px-1.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default motion-reduce:transition-none",
+                          reacted
+                            ? "bg-amber-soft text-amber shadow-sheen hover:bg-amber-soft/80"
+                            : "bg-panel text-ink2 shadow-sheen hover:bg-raised hover:text-ink1",
+                        )}
+                      >
+                        <span aria-hidden="true">{reaction.emoji}</span>
+                        <span>{reaction.count}</span>
+                      </button>
+                    );
+                  })}
+                  {canReact && (
+                    <ReactionPicker
+                      align="start"
+                      onSelect={(emoji) => onToggleReaction(message, emoji)}
+                      triggerClassName="h-6 w-6 rounded-[10px] bg-transparent text-ink3 opacity-0 transition-opacity hover:bg-raised hover:text-ink1 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-70 [&_svg]:size-3.5"
+                    />
+                  )}
+                </fieldset>
+              )}
               {grouped && <EditedLabel message={message} />}
               {hasActions && (
                 <MessageActions
                   isOwnMessage={isOwnMessage}
                   canReply={canReply}
                   canDeleteMessage={canDeleteMessage}
+                  onReact={canReact ? (emoji) => onToggleReaction(message, emoji) : undefined}
                   onReply={() => onReply?.(message)}
                   onEdit={() => onStartEdit(message)}
                   onDelete={() => onRequestDelete(message)}

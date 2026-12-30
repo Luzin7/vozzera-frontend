@@ -19,8 +19,10 @@ type Props = {
   loading: boolean;
   typingText: string | null;
   canModerateMessages: boolean;
+  currentUserId?: string | null | undefined;
   disabled: boolean;
   onDelete: (message: ChatMessage) => void;
+  onToggleReaction?: ((roomId: string, messageId: string, emoji: string) => void) | undefined;
   onSend: (content: string, attachmentIds?: string[], replyToId?: string) => void;
   onTypingChange: (typing: boolean) => void;
   onClose: () => void;
@@ -41,8 +43,10 @@ export const VoiceChatDock = memo(function VoiceChatDock({
   loading,
   typingText,
   canModerateMessages,
+  currentUserId = null,
   disabled,
   onDelete,
+  onToggleReaction,
   onSend,
   onTypingChange,
   onClose,
@@ -90,8 +94,10 @@ export const VoiceChatDock = memo(function VoiceChatDock({
         roomName={roomName}
         typingText={typingText}
         canModerateMessages={canModerateMessages}
+        currentUserId={currentUserId}
         onDelete={onDelete}
         onReply={startReply}
+        onToggleReaction={onToggleReaction}
         onRoomClick={undefined}
         historyFailed={historyFailed}
         onRetryHistory={onRetryHistory}

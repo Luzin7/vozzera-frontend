@@ -31,7 +31,13 @@ describe("fromHistory", () => {
       updatedAt: "",
       replyTo: null,
       attachments: [],
+      reactions: [],
     });
+  });
+
+  it("maps reactions from history", () => {
+    const reactions = [{ emoji: "👍", count: 2, user_ids: ["u1", "u2"] }];
+    expect(fromHistory({ ...history, reactions }, "r1").reactions).toEqual(reactions);
   });
 
   it("maps image attachments", () => {
@@ -86,7 +92,13 @@ describe("fromEvent", () => {
       updatedAt: "",
       replyTo: null,
       attachments: [],
+      reactions: [],
     });
+  });
+
+  it("maps reactions from a message event", () => {
+    const reactions = [{ emoji: "🎉", count: 1, user_ids: ["u1"] }];
+    expect(fromEvent({ ...base, reactions }).reactions).toEqual(reactions);
   });
 
   it("maps profile fields from a message event", () => {

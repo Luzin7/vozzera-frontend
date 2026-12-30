@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  addReaction,
   ApiError,
   getCurrentUser,
   getPresence,
@@ -13,6 +14,7 @@ import {
   listMessages,
   listRooms,
   logout as logoutApi,
+  removeReaction,
 } from "@/lib/vozzera/api";
 import { isPushSupported, syncPushSubscription, unsubscribePush } from "@/lib/vozzera/push";
 import { showLocalNotification } from "@/lib/vozzera/notifications";
@@ -76,6 +78,8 @@ vi.mock("@/lib/vozzera/api", async (importOriginal) => {
     getUserProfile: vi.fn(),
     listMessages: vi.fn(),
     logout: vi.fn(),
+    addReaction: vi.fn(),
+    removeReaction: vi.fn(),
   };
 });
 
@@ -670,5 +674,136 @@ describe("useChat web push and deep links", () => {
       data: { roomId: ROOM_ID, url: `/?room=${ROOM_ID}` },
     });
     Object.defineProperty(document, "hidden", { configurable: true, value: false });
+  });
+});
+
+describe("useChat reactions", () => {
+  it("optimistically adds, reconciles, removes, and rolls back on failure", async () => {
+    vi.mocked(addReaction).mockResolvedValueOnce({
+      emoji: "👍",
+      count: 1,
+      user_ids: [LUAN_ID],
+    });
+    vi.mocked(removeReaction).mockRejectedValueOnce(new ApiError(500, "Falhou ao remover."));
+    const view = await openChat();
+    await waitFor(() => expect(view.result.current.messages[ROOM_ID]).toHaveLength(1));
+
+    await act(async () => view.result.current.toggleReaction(ROOM_ID, "m1", "👍"));
+    expect(addReaction).toHaveBeenCalledWith(ROOM_ID, "m1", "👍");
+    expect(view.result.current.messages[ROOM_ID]?.[0]?.reactions).toEqual([
+      { emoji: "👍", count: 1, user_ids: [LUAN_ID] },
+    ]);
+
+    await act(async () => view.result.current.toggleReaction(ROOM_ID, "m1", "👍"));
+    expect(removeReaction).toHaveBeenCalledWith(ROOM_ID, "m1", "👍");
+    expect(view.result.current.messages[ROOM_ID]?.[0]?.reactions).toEqual([
+      { emoji: "👍", count: 1, user_ids: [LUAN_ID] },
+    ]);
+  });
+
+  it("restores the exact previous count on rollback when count exceeds user_ids length", async () => {
+    vi.mocked(listMessages).mockResolvedValueOnce(
+      makePage({
+        messages: [
+          makeHistoryMessage({
+            reactions: [{ emoji: "🔥", count: 5, user_ids: [LUAN_ID] }],
+          }),
+        ],
+      }),
+    );
+    vi.mocked(removeReaction).mockRejectedValueOnce(new ApiError(500, "Falhou ao remover."));
+    const view = await openChat();
+    await waitFor(() => expect(view.result.current.messages[ROOM_ID]).toHaveLength(1));
+
+    await act(async () => view.result.current.toggleReaction(ROOM_ID, "m1", "🔥"));
+
+    expect(view.result.current.messages[ROOM_ID]?.[0]?.reactions).toEqual([
+      { emoji: "🔥", count: 5, user_ids: [LUAN_ID] },
+    ]);
+  });
+
+  it("applies reaction_added and reaction_removed websocket events", async () => {
+    const view = await openChat();
+    await waitFor(() => expect(view.result.current.messages[ROOM_ID]).toHaveLength(1));
+
+    act(() =>
+      socket.receive({
+        type: "reaction",
+        action: "added",
+        room_id: ROOM_ID,
+        message_id: "m1",
+        emoji: "🔥",
+        user_id: CAROL_ID,
+        username: "carol",
+        count: 1,
+      }),
+    );
+    expect(view.result.current.messages[ROOM_ID]?.[0]?.reactions).toEqual([
+      { emoji: "🔥", count: 1, user_ids: [CAROL_ID] },
+    ]);
+
+    act(() =>
+      socket.receive({
+        type: "reaction",
+        action: "removed",
+        room_id: ROOM_ID,
+        message_id: "m1",
+        emoji: "🔥",
+        user_id: CAROL_ID,
+        username: "carol",
+        count: 0,
+      }),
+    );
+    expect(view.result.current.messages[ROOM_ID]?.[0]?.reactions).toEqual([]);
+  });
+});
+
+describe("useChat voice chat unread", () => {
+  it("increments unread when voice chat is closed and clears it on reopen", async () => {
+    const voiceRoom = makeRoom({ id: "voice-1", name: "voz", has_voice: true });
+    vi.mocked(listRooms).mockResolvedValue([makeRoom(), voiceRoom]);
+    const view = await openChat();
+
+    act(() =>
+      socket.receive({
+        type: "voice.presence.snapshot",
+        room_id: voiceRoom.id,
+        participants: [{ sid: "PA_1", user_id: LUAN_ID, username: "luan" }],
+      }),
+    );
+    await act(async () => view.result.current.openRoom(voiceRoom));
+    act(() => view.result.current.setVoiceChatVisible(true));
+
+    act(() =>
+      socket.receive({
+        type: "message",
+        action: "created",
+        id: "m-open",
+        room_id: voiceRoom.id,
+        user_id: CAROL_ID,
+        username: "carol",
+        content: "com chat aberto",
+        created_at: "2026-08-13T00:01:00Z",
+      }),
+    );
+    expect(view.result.current.unread[voiceRoom.id]).toBeUndefined();
+
+    act(() => view.result.current.setVoiceChatVisible(false));
+    act(() =>
+      socket.receive({
+        type: "message",
+        action: "created",
+        id: "m-closed",
+        room_id: voiceRoom.id,
+        user_id: CAROL_ID,
+        username: "carol",
+        content: "com chat fechado",
+        created_at: "2026-08-13T00:02:00Z",
+      }),
+    );
+    expect(view.result.current.unread[voiceRoom.id]).toBe(1);
+
+    await act(async () => view.result.current.openRoom(voiceRoom));
+    expect(view.result.current.unread[voiceRoom.id]).toBeUndefined();
   });
 });

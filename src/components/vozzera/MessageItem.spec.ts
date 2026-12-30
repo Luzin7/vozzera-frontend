@@ -38,7 +38,10 @@ const viewerImageSource = () => within(viewer()).getByRole("img").getAttribute("
 
 const focusComposer = () => screen.getByLabelText("Mensagem").focus();
 
-const renderMessageWithComposer = (message: ChatMessage = makeMessage()) =>
+const renderMessageWithComposer = (
+  message: ChatMessage = makeMessage(),
+  extraProps: Partial<Parameters<typeof MessageItem>[0]> = {},
+) =>
   render(
     createElement(
       "div",
@@ -61,6 +64,7 @@ const renderMessageWithComposer = (message: ChatMessage = makeMessage()) =>
           onSaveEdit: vi.fn(),
           onCancelEdit: vi.fn(),
           onRoomClick: undefined,
+          ...extraProps,
         }),
       ),
       createElement("textarea", { "aria-label": "Mensagem" }),
@@ -157,4 +161,74 @@ it("moves between the images of a message with the arrow keys", () => {
   fireEvent.keyDown(viewer(), { key: "ArrowLeft" });
 
   expect(viewerImageSource()).toBe("https://cdn.exemplo.test/image-1.png");
+});
+
+it("renders reaction pills, highlights the current user's reaction, and toggles on click", () => {
+  const onToggleReaction = vi.fn();
+  const message = makeMessage({
+    reactions: [
+      { emoji: "👍", count: 2, user_ids: ["user-1", "user-2"] },
+      { emoji: "🔥", count: 1, user_ids: ["user-2"] },
+    ],
+  });
+  renderMessageWithComposer(message, { currentUserId: "user-1", onToggleReaction });
+
+  const thumbs = screen.getByRole("button", { name: "👍 2, você reagiu" });
+  const fire = screen.getByRole("button", { name: "🔥 1" });
+  expect(thumbs.getAttribute("aria-pressed")).toBe("true");
+  expect(fire.getAttribute("aria-pressed")).toBe("false");
+
+  fireEvent.click(thumbs);
+  expect(onToggleReaction).toHaveBeenCalledWith(message, "👍");
+});
+
+it("opens the quick reaction picker and selects an emoji", async () => {
+  const onToggleReaction = vi.fn();
+  const message = makeMessage();
+  renderMessageWithComposer(message, { currentUserId: "user-1", onToggleReaction });
+
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar reação" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Reagir com 🎉" }));
+
+  expect(onToggleReaction).toHaveBeenCalledWith(message, "🎉");
+});
+
+it("jumps to the quoted message without nesting links inside a button", () => {
+  const onJumpToMessage = vi.fn();
+  renderMessageWithComposer(
+    makeMessage({
+      replyTo: {
+        id: "message-0",
+        username: "bia",
+        content: "Veja https://vozzera.app/docs agora",
+      },
+    }),
+    { onJumpToMessage },
+  );
+
+  const link = screen.getByRole("link", { name: "https://vozzera.app/docs" });
+  const quote = screen.getByRole("button", { name: "Ir para mensagem de @bia" });
+  expect(link.getAttribute("href")).toBe("https://vozzera.app/docs");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(quote.tagName).toBe("BUTTON");
+  expect(quote.querySelector("a")).toBeNull();
+  expect(link.closest("button")).toBeNull();
+
+  fireEvent.click(link);
+  expect(onJumpToMessage).not.toHaveBeenCalled();
+
+  fireEvent.click(quote);
+  expect(onJumpToMessage).toHaveBeenCalledWith("message-0");
+});
+
+it("shows all quick reaction emojis in the mobile actions menu", async () => {
+  renderMessageWithComposer(makeMessage(), {
+    currentUserId: "user-1",
+    onToggleReaction: vi.fn(),
+  });
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Ações da mensagem" }), { key: "Enter" });
+  expect(await screen.findByRole("menuitem", { name: "Reagir com ✅" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Reagir com 🙏" })).toBeTruthy();
 });
