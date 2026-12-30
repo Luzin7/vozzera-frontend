@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ApiError,
   getCurrentUser,
   getPresence,
   getUserProfile,
@@ -57,14 +58,22 @@ vi.mock("@/lib/vozzera/useSocket", () => ({
   },
 }));
 
-vi.mock("@/lib/vozzera/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/vozzera/api")>()),
-  listRooms: vi.fn(),
-  getCurrentUser: vi.fn(),
-  getPresence: vi.fn(),
-  getUserProfile: vi.fn(),
-  listMessages: vi.fn(),
+const realApi = vi.hoisted(() => ({
+  getPresence: null as null | typeof getPresence,
 }));
+
+vi.mock("@/lib/vozzera/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/vozzera/api")>();
+  realApi.getPresence = actual.getPresence;
+  return {
+    ...actual,
+    listRooms: vi.fn(),
+    getCurrentUser: vi.fn(),
+    getPresence: vi.fn(),
+    getUserProfile: vi.fn(),
+    listMessages: vi.fn(),
+  };
+});
 
 const makeRoom = (overrides: Partial<Room> = {}): Room => ({
   id: ROOM_ID,
@@ -175,6 +184,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetAllMocks();
   window.localStorage.clear();
@@ -375,5 +385,160 @@ describe("useChat session lifecycle", () => {
 
     expect(view.result.current.authed).toBe(false);
     expect(view.result.current.banner).toBe("Sessão encerrada no servidor. Entre novamente.");
+  });
+
+  it("ignores a stale successful load after endSession", async () => {
+    let resolvePresence: (presence: PresenceSnapshot) => void = () => undefined;
+    vi.mocked(getPresence).mockImplementationOnce(
+      () =>
+        new Promise<PresenceSnapshot>((resolve) => {
+          resolvePresence = resolve;
+        }),
+    );
+    const view = renderChat();
+
+    await waitFor(() => expect(getPresence).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => socket.expire());
+    await act(async () => resolvePresence(makePresence()));
+
+    expect(view.result.current.authed).toBe(false);
+    expect(view.result.current.rooms).toEqual([]);
+  });
+
+  it("ignores a stale successful load superseded by a newer authenticate", async () => {
+    const client = new QueryClient();
+    const staleRoom = makeRoom({ id: "stale-room", name: "antiga" });
+    const freshRoom = makeRoom({ id: "fresh-room", name: "nova" });
+    let resolvePresence: (presence: PresenceSnapshot) => void = () => undefined;
+    vi.mocked(listRooms).mockResolvedValueOnce([staleRoom]).mockResolvedValueOnce([freshRoom]);
+    vi.mocked(getPresence)
+      .mockImplementationOnce(
+        () =>
+          new Promise<PresenceSnapshot>((resolve) => {
+            resolvePresence = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(makePresence());
+    const view = renderChat(client);
+
+    await waitFor(() => expect(getPresence).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    client.removeQueries({ queryKey: ["rooms"] });
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(view.result.current.rooms).toEqual([freshRoom]));
+    await act(async () => resolvePresence(makePresence()));
+
+    expect(view.result.current.rooms).toEqual([freshRoom]);
+    expect(view.result.current.authed).toBe(true);
+  });
+
+  it("ignores a stale 401 load error after a newer authenticate", async () => {
+    const client = new QueryClient();
+    let rejectStale: (error: unknown) => void = () => undefined;
+    const ensureSpy = vi.spyOn(client, "ensureQueryData");
+    ensureSpy
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectStale = reject;
+          }),
+      )
+      .mockResolvedValueOnce(makeCurrentUser())
+      .mockResolvedValueOnce([makeRoom()])
+      .mockResolvedValueOnce(makeCurrentUser());
+    const view = renderChat(client);
+
+    await waitFor(() => expect(ensureSpy).toHaveBeenCalledTimes(2));
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(view.result.current.authed).toBe(true));
+    await act(async () => rejectStale(new ApiError(401, "Token inválido")));
+
+    expect(view.result.current.authed).toBe(true);
+    expect(view.result.current.sessionUnavailable).toBe(false);
+  });
+
+  it("ignores a stale server error after endSession", async () => {
+    const client = new QueryClient();
+    let rejectStale: (error: unknown) => void = () => undefined;
+    const ensureSpy = vi.spyOn(client, "ensureQueryData");
+    ensureSpy
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectStale = reject;
+          }),
+      )
+      .mockResolvedValueOnce(makeCurrentUser());
+    const view = renderChat(client);
+
+    await waitFor(() => expect(ensureSpy).toHaveBeenCalledTimes(2));
+    act(() => socket.expire());
+    await act(async () => rejectStale(new ApiError(500, "Erro interno")));
+
+    expect(view.result.current.authed).toBe(false);
+    expect(view.result.current.sessionUnavailable).toBe(false);
+  });
+
+  it("aborts the in-flight initial presence request on endSession and authenticate", async () => {
+    const signals: AbortSignal[] = [];
+    vi.mocked(getPresence).mockImplementation((signal) => {
+      signals.push(signal);
+      return new Promise(() => undefined);
+    });
+    const view = renderChat();
+
+    await waitFor(() => expect(signals).toHaveLength(1));
+    act(() => socket.expire());
+    expect(signals[0]?.aborted).toBe(true);
+
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(signals).toHaveLength(2));
+    expect(signals[1]?.aborted).toBe(false);
+
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(signals).toHaveLength(3));
+    expect(signals[1]?.aborted).toBe(true);
+  });
+
+  it("does not let a late pre-login getPresence 401 log out a fresh session", async () => {
+    let resolvePresenceFetch: (response: Response) => void = () => undefined;
+    let presenceSettled: Promise<PresenceSnapshot> = Promise.resolve(makePresence());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolvePresenceFetch = resolve;
+          }),
+      ),
+    );
+    vi.mocked(getPresence)
+      .mockImplementationOnce((signal) => {
+        if (!realApi.getPresence) throw new Error("real getPresence not captured");
+        presenceSettled = realApi.getPresence(signal);
+        return presenceSettled;
+      })
+      .mockResolvedValueOnce(makePresence());
+    const view = renderChat();
+
+    await waitFor(() => expect(getPresence).toHaveBeenCalledTimes(1));
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(view.result.current.authed).toBe(true));
+    act(() => view.result.current.showBanner("sessão ativa"));
+    await act(async () => {
+      resolvePresenceFetch(new Response("Token inválido", { status: 401 }));
+      await presenceSettled.catch(() => undefined);
+    });
+
+    expect(view.result.current.authed).toBe(true);
+    expect(view.result.current.banner).toBe("sessão ativa");
+    expect(view.result.current.rooms).toHaveLength(1);
   });
 });

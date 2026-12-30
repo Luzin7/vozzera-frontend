@@ -2,7 +2,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isUnauthorized, probeCurrentUser, setUnauthorizedHandler } from "@/lib/vozzera/api";
+import { setUnauthorizedHandler } from "@/lib/vozzera/api";
+import { checkSessionAlive } from "@/lib/vozzera/session";
 import { useSocket } from "@/lib/vozzera/useSocket";
 
 const ROOM_ID = "00000000-0000-4000-8000-000000000001";
@@ -107,14 +108,6 @@ describe("useSocket reconnect session check", () => {
       vi.fn(async () => response),
     );
     const onSessionExpired = vi.fn();
-    const isSessionAlive = async () => {
-      try {
-        await probeCurrentUser();
-        return true;
-      } catch (err) {
-        return !isUnauthorized(err);
-      }
-    };
 
     const { rerender } = renderHook(
       ({ enabled }: { enabled: boolean }) =>
@@ -122,7 +115,7 @@ describe("useSocket reconnect session check", () => {
           enabled,
           onEvent: vi.fn(),
           onSessionExpired,
-          isSessionAlive,
+          isSessionAlive: checkSessionAlive,
         }),
       { initialProps: { enabled: true } },
     );

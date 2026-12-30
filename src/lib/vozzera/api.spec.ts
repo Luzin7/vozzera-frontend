@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  advanceSessionEpoch,
   api,
   ApiError,
   createRoom,
@@ -10,6 +11,7 @@ import {
   isUnauthorized,
   listMessages,
   listRooms,
+  login,
   parseNextBefore,
   probeCurrentUser,
   register,
@@ -18,6 +20,7 @@ import {
   setUnauthorizedHandler,
   updateEmail,
   updateRoom,
+  uploadAvatar,
   wsUrl,
 } from "@/lib/vozzera/api";
 
@@ -414,6 +417,137 @@ describe("unauthorized handler", () => {
     );
 
     await expect(api("/api/rooms")).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not trigger the global unauthorized handler for unauthenticated auth endpoints", async () => {
+    const onUnauthorized = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response("Credenciais inválidas", { status: 401 }),
+    );
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(login("luan", "errada")).rejects.toMatchObject({ status: 401 });
+    await expect(
+      register({
+        username: "luan",
+        password: "secret",
+        email: "luan@example.com",
+        inviteCode: "convite",
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(requestPasswordReset("luan@example.com")).rejects.toMatchObject({ status: 401 });
+    await expect(resetPassword("tok", "nova")).rejects.toMatchObject({ status: 401 });
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init).not.toHaveProperty("notifyUnauthorized");
+    }
+  });
+
+  it("ignores a late 401 from a previous session epoch", async () => {
+    let resolveFetch: (response: Response) => void = () => undefined;
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    const pending = api("/api/presence");
+    advanceSessionEpoch();
+    resolveFetch(new Response("Token inválido", { status: 401 }));
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("triggers the global unauthorized handler when a 401 matches the current session epoch", async () => {
+    let resolveFetch: (response: Response) => void = () => undefined;
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    advanceSessionEpoch();
+    const pending = api("/api/presence");
+    resolveFetch(new Response("Token inválido", { status: 401 }));
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+});
+
+class FakeXMLHttpRequest {
+  static latest: FakeXMLHttpRequest | null = null;
+  status = 0;
+  responseText = "";
+  withCredentials = false;
+  timeout = 0;
+  upload = { onprogress: null as ((event: ProgressEvent) => void) | null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+
+  constructor() {
+    FakeXMLHttpRequest.latest = this;
+  }
+
+  open() {}
+  send() {}
+  abort() {
+    this.onabort?.();
+  }
+}
+
+describe("uploadAvatar unauthorized epoch guard", () => {
+  afterEach(() => {
+    FakeXMLHttpRequest.latest = null;
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("ignores a late 401 from a previous session epoch", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("XMLHttpRequest", FakeXMLHttpRequest);
+
+    const pending = uploadAvatar(new Blob(["img"]), new AbortController().signal, () => undefined);
+    advanceSessionEpoch();
+    if (!FakeXMLHttpRequest.latest) throw new Error("XMLHttpRequest was not constructed");
+    FakeXMLHttpRequest.latest.status = 401;
+    FakeXMLHttpRequest.latest.onload?.();
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("triggers the global unauthorized handler when a 401 matches the current session epoch", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("XMLHttpRequest", FakeXMLHttpRequest);
+
+    advanceSessionEpoch();
+    const pending = uploadAvatar(new Blob(["img"]), new AbortController().signal, () => undefined);
+    if (!FakeXMLHttpRequest.latest) throw new Error("XMLHttpRequest was not constructed");
+    FakeXMLHttpRequest.latest.status = 401;
+    FakeXMLHttpRequest.latest.onload?.();
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 });

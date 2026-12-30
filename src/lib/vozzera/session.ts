@@ -1,6 +1,6 @@
 import { isCancelledError } from "@tanstack/react-query";
 
-import { isUnauthorized } from "@/lib/vozzera/api";
+import { isUnauthorized, probeCurrentUser } from "@/lib/vozzera/api";
 
 function isAbortError(error: unknown): boolean {
   const isErrorLike =
@@ -15,4 +15,13 @@ export function isRequestCancelled(error: unknown): boolean {
 
 export function isSessionRejected(error: unknown): boolean {
   return isUnauthorized(error);
+}
+
+export async function checkSessionAlive(): Promise<boolean> {
+  try {
+    await probeCurrentUser();
+    return true;
+  } catch (err) {
+    return !isSessionRejected(err);
+  }
 }

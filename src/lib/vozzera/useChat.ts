@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
+  advanceSessionEpoch,
   createRoom as createRoomApi,
   deleteMessage as deleteMessageApi,
   deleteRoom as deleteRoomApi,
@@ -13,7 +14,6 @@ import {
   listMessages,
   listRooms,
   logout as logoutApi,
-  probeCurrentUser,
   setUnauthorizedHandler,
   updateEmail as updateEmailApi,
   updateRoom as updateRoomApi,
@@ -91,7 +91,7 @@ import { createDraftStore } from "@/lib/vozzera/message-display";
 import { canManageRooms, canModerateMessages, canSeeRoom } from "@/lib/vozzera/permissions";
 import { createOnlineProfileLoader } from "@/lib/vozzera/online-profile-loader";
 import { addUnknownPresenceUsers, resyncPresence } from "@/lib/vozzera/presence-resync";
-import { isRequestCancelled, isSessionRejected } from "@/lib/vozzera/session";
+import { checkSessionAlive, isRequestCancelled, isSessionRejected } from "@/lib/vozzera/session";
 import type {
   AwayEndedReason,
   ChatMessage,
@@ -168,6 +168,7 @@ export function useChat(options?: ChatOptions) {
   const recentRoomIdsRef = useRef<string[]>([]);
   const profileJournalRef = useRef(createProfileJournal());
   const presenceResyncRef = useRef(0);
+  const sessionPresenceAbortRef = useRef<AbortController | null>(null);
   const sessionLoadIdRef = useRef(0);
   const mountedRef = useRef(false);
   const profilesRef = useRef(profiles);
@@ -211,6 +212,8 @@ export function useChat(options?: ChatOptions) {
 
     return () => {
       mountedRef.current = false;
+      sessionPresenceAbortRef.current?.abort();
+      sessionPresenceAbortRef.current = null;
       onlineProfiles.cancel();
     };
   }, [onlineProfiles]);
@@ -240,7 +243,10 @@ export function useChat(options?: ChatOptions) {
   }, []);
 
   const endSession = useCallback(() => {
+    advanceSessionEpoch();
     sessionLoadIdRef.current += 1;
+    sessionPresenceAbortRef.current?.abort();
+    sessionPresenceAbortRef.current = null;
     cancelPresenceResync();
     setBanner(null);
     clearUsername();
@@ -293,6 +299,10 @@ export function useChat(options?: ChatOptions) {
   const loadSession = useCallback(async () => {
     sessionLoadIdRef.current += 1;
     const loadId = sessionLoadIdRef.current;
+    sessionPresenceAbortRef.current?.abort();
+    const presenceController = new AbortController();
+    const presenceTimer = setTimeout(() => presenceController.abort(), PRESENCE_FETCH_TIMEOUT_MS);
+    sessionPresenceAbortRef.current = presenceController;
 
     try {
       const [nextRooms, currentUser, presence] = await Promise.all([
@@ -306,8 +316,10 @@ export function useChat(options?: ChatOptions) {
           queryFn: getCurrentUser,
           staleTime: 5 * 60_000,
         }),
-        getPresence(AbortSignal.timeout(PRESENCE_FETCH_TIMEOUT_MS)).catch(() => null),
+        getPresence(presenceController.signal).catch(() => null),
       ]);
+      if (loadId !== sessionLoadIdRef.current) return;
+
       setRooms(nextRooms);
       setUsername(currentUser.username);
       setRole(currentUser.role);
@@ -347,8 +359,9 @@ export function useChat(options?: ChatOptions) {
       setAuthed(true);
       if (!presence) startPresenceResync();
     } catch (err) {
+      if (loadId !== sessionLoadIdRef.current) return;
+
       if (isRequestCancelled(err)) {
-        if (loadId !== sessionLoadIdRef.current) return;
         setSessionUnavailable(true);
         return;
       }
@@ -360,6 +373,11 @@ export function useChat(options?: ChatOptions) {
 
       setAuthed(null);
       setSessionUnavailable(true);
+    } finally {
+      clearTimeout(presenceTimer);
+      if (sessionPresenceAbortRef.current === presenceController) {
+        sessionPresenceAbortRef.current = null;
+      }
     }
   }, [queryClient, setUsername, startPresenceResync]);
 
@@ -367,15 +385,6 @@ export function useChat(options?: ChatOptions) {
     setSessionUnavailable(false);
     void loadSession();
   }, [loadSession]);
-
-  const isSessionAlive = useCallback(async () => {
-    try {
-      await probeCurrentUser();
-      return true;
-    } catch (err) {
-      return !isUnauthorized(err);
-    }
-  }, []);
 
   useEffect(() => {
     void loadSession();
@@ -621,7 +630,7 @@ export function useChat(options?: ChatOptions) {
       endSession();
       setBanner("Sessão encerrada no servidor. Entre novamente.");
     },
-    isSessionAlive,
+    isSessionAlive: checkSessionAlive,
   });
 
   resubscribeRoomRef.current = resubscribeRoom;
@@ -946,12 +955,17 @@ export function useChat(options?: ChatOptions) {
 
   const authenticate = useCallback(
     (name: string) => {
+      advanceSessionEpoch();
+      void queryClient.cancelQueries({ queryKey: ["rooms"] });
+      void queryClient.cancelQueries({ queryKey: ["me"] });
+      queryClient.removeQueries({ queryKey: ["rooms"] });
+      queryClient.removeQueries({ queryKey: ["me"] });
       setUsername(name);
       setBanner(null);
       selectedInitialRoomRef.current = false;
       void loadSession();
     },
-    [setUsername, loadSession],
+    [queryClient, setUsername, loadSession],
   );
 
   const logout = useCallback(async () => {

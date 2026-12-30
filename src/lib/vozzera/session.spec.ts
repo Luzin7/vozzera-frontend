@@ -1,8 +1,8 @@
 import { CancelledError } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "@/lib/vozzera/api";
-import { isRequestCancelled, isSessionRejected } from "@/lib/vozzera/session";
+import { ApiError, setUnauthorizedHandler } from "@/lib/vozzera/api";
+import { checkSessionAlive, isRequestCancelled, isSessionRejected } from "@/lib/vozzera/session";
 
 describe("isSessionRejected", () => {
   it("recognizes a 401 from the server", () => {
@@ -30,5 +30,49 @@ describe("isRequestCancelled", () => {
     expect(isRequestCancelled(new ApiError(401, "Token inválido"))).toBe(false);
     expect(isRequestCancelled(new ApiError(500, "Erro ao listar salas"))).toBe(false);
     expect(isRequestCancelled(new TypeError("Failed to fetch"))).toBe(false);
+  });
+});
+
+describe("checkSessionAlive", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("returns true when the session probe succeeds", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ id: "u1" }), { status: 200 })),
+    );
+
+    await expect(checkSessionAlive()).resolves.toBe(true);
+  });
+
+  it("returns false on 401 without triggering the global unauthorized handler", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Token inválido", { status: 401 })),
+    );
+
+    await expect(checkSessionAlive()).resolves.toBe(false);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("returns true on server or network failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Erro interno", { status: 500 })),
+    );
+    await expect(checkSessionAlive()).resolves.toBe(true);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await expect(checkSessionAlive()).resolves.toBe(true);
   });
 });
