@@ -123,7 +123,7 @@ const SHARE_UNSUPPORTED_TEXT = "Compartilhar tela não é suportado neste dispos
 const SOLO_HINT_TEXT = "Quem entrar na chamada aparece aqui.";
 const LISTEN_ONLY_LABEL = "Entrar só ouvindo";
 const CONTROL_BAR_CLASS =
-  "mx-auto mb-2 mt-1 flex shrink-0 items-center justify-center gap-1.5 rounded-[18px] bg-glass-bar px-3 py-2.5 shadow-float backdrop-blur-xl sm:gap-2.5 sm:px-4";
+  "mx-auto mb-2 mt-1 flex shrink-0 items-center justify-center gap-1.5 rounded-panel bg-glass-bar px-3 py-2.5 shadow-float backdrop-blur-xl sm:gap-2.5 sm:px-4";
 const DESKTOP_ONLY_CLASS = "hidden md:inline-flex";
 
 export function VoiceCallView({
@@ -465,18 +465,18 @@ export function VoiceCallView({
         )}
 
         {cameraMessage && (
-          <output className="mx-3 mt-1 rounded-[14px] bg-panel/90 px-4 py-2 text-center text-xs text-ink2">
+          <output className="mx-3 mt-1 rounded-nested bg-panel/90 px-4 py-2 text-center text-xs text-ink2">
             {cameraMessage}
           </output>
         )}
         {screenShareEnabled && screenShareEchoWarning && (
-          <output className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-[14px] bg-brand-soft px-4 py-2 text-xs font-normal text-ink1">
+          <output className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-nested bg-brand-soft px-4 py-2 text-xs font-normal text-ink1">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
             <span>{screenShareEchoWarning}</span>
           </output>
         )}
         {showHealth && (
-          <div className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-[14px] bg-panel/90 px-4 py-2 text-xs text-ink2">
+          <div className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-nested bg-panel/90 px-4 py-2 text-xs text-ink2">
             <span>{healthMessage}</span>
             <Button size="sm" variant="secondary" onClick={() => onReduceLocalQuality?.()}>
               Mudar para Economia

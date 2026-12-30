@@ -112,7 +112,7 @@ export const MessageComposer = memo(function MessageComposer({
   return (
     <div className="w-full bg-stage px-2 pb-1.5 sm:px-4 sm:pb-2">
       {replyingTo && (
-        <div className="mb-1.5 flex min-w-0 items-center gap-2 rounded-[14px] bg-panel px-3 py-1.5 shadow-sheen">
+        <div className="mb-1.5 flex min-w-0 items-center gap-2 rounded-nested bg-panel px-3 py-1.5 shadow-sheen">
           <Reply className="h-3.5 w-3.5 shrink-0 text-brand" />
           <div className="min-w-0 flex-1 text-xs">
             <p className="truncate font-medium text-ink1">Respondendo a @{replyingTo.username}</p>
@@ -141,14 +141,14 @@ export const MessageComposer = memo(function MessageComposer({
           {uploads.map((item) => (
             <div
               key={item.key}
-              className="flex min-w-36 items-center gap-2 rounded-[14px] bg-panel p-2 text-xs shadow-sheen"
+              className="flex min-w-36 items-center gap-2 rounded-panel bg-panel p-2 text-xs shadow-sheen"
             >
               {item.attachment && (
                 <img
                   src={item.attachment.url}
                   alt=""
                   referrerPolicy="no-referrer"
-                  className="h-10 w-10 shrink-0 rounded object-cover"
+                  className="h-10 w-10 shrink-0 rounded-[calc(var(--radius-panel)-0.5rem)] object-cover"
                 />
               )}
               <span
@@ -160,7 +160,7 @@ export const MessageComposer = memo(function MessageComposer({
               </span>
               <button
                 type="button"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-muted"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[calc(var(--radius-panel)-0.5rem)] hover:bg-muted"
                 disabled={pendingIds !== null}
                 onClick={() => removeImage(item.key)}
                 aria-label={`Remover ${item.name}`}
@@ -171,7 +171,7 @@ export const MessageComposer = memo(function MessageComposer({
           ))}
         </div>
       )}
-      <div className="flex min-h-11 min-w-0 items-end gap-1 rounded-[18px] bg-panel p-1.5 shadow-card transition-colors focus-within:bg-raised motion-reduce:transition-none">
+      <div className="flex min-h-11 min-w-0 items-end gap-1 rounded-panel bg-panel p-1.5 shadow-card transition-colors focus-within:bg-raised motion-reduce:transition-none">
         <input
           ref={fileRef}
           type="file"
@@ -194,7 +194,7 @@ export const MessageComposer = memo(function MessageComposer({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-11 w-11 shrink-0 rounded-lg text-muted-foreground hover:text-foreground md:h-10 md:w-10 [&_svg]:size-5"
+          className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground md:h-10 md:w-10 [&_svg]:size-5"
           disabled={
             disabled ||
             pendingIds !== null ||
@@ -272,7 +272,7 @@ export const MessageComposer = memo(function MessageComposer({
         />
         <Button
           size="icon"
-          className="h-11 w-11 shrink-0 rounded-lg md:h-10 md:w-10 [&_svg]:size-5"
+          className="h-11 w-11 shrink-0 md:h-10 md:w-10 [&_svg]:size-5"
           disabled={!canSend}
           onClick={submit}
         >

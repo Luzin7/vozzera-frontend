@@ -41,7 +41,7 @@ const TILE_CLASS =
   "group/tile relative flex aspect-video w-full min-w-0 flex-col items-center justify-center gap-2 self-stretch rounded-xl border bg-card px-3 py-8 sm:gap-3";
 
 const TILE_MENU_TRIGGER_CLASS =
-  "group/volume absolute bottom-2 right-2 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
+  "group/volume absolute bottom-2 right-2 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-control bg-background/80 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
 
 function ParticipantStatus({
   name,
@@ -208,7 +208,7 @@ export const ParticipantTile = memo(function ParticipantTile({
         />
       )}
       <div
-        className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-md bg-background/80 px-2 py-1 text-sm text-foreground ${isLocal ? "max-w-[calc(100%-1.5rem)]" : "max-w-[calc(100%-4.5rem)]"}`}
+        className={`absolute bottom-3 left-3 z-20 flex items-center gap-2 rounded-control bg-background/80 px-2 py-1 text-sm text-foreground ${isLocal ? "max-w-[calc(100%-1.5rem)]" : "max-w-[calc(100%-4.5rem)]"}`}
       >
         <ParticipantStatus
           name={name}

@@ -139,7 +139,7 @@ function RailParticipant({
       <StageParticipantMenu
         participant={participant}
         actions={actions}
-        triggerClassName="group/volume absolute bottom-1 right-1 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        triggerClassName="group/volume absolute bottom-1 right-1 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-control bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
     </div>
   );
@@ -217,7 +217,7 @@ export function CameraStage({
         <StageParticipantMenu
           participant={selected}
           actions={menuActions}
-          triggerClassName="group/volume absolute bottom-2 right-2 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          triggerClassName="group/volume absolute bottom-2 right-2 z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-control bg-background/80 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         {!cameraOn && selected.isLocal && (
           <Camera className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" />

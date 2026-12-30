@@ -90,9 +90,9 @@ export function CameraSpotlight({
         }}
       >
         <DialogTitle className="sr-only">Vídeo de {participant.name}</DialogTitle>
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-panel border border-border bg-card">
           <SpotlightVideo participant={participant} />
-          <span className="absolute bottom-3 left-3 z-20 rounded-md bg-background/80 px-2 py-1 text-sm text-foreground">
+          <span className="absolute bottom-3 left-3 z-20 rounded-control bg-background/80 px-2 py-1 text-sm text-foreground">
             {participant.name}
           </span>
           <Button

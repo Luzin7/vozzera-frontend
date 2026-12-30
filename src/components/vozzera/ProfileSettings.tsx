@@ -31,7 +31,7 @@ const LAYOUT = "grid gap-6 @lg:grid-cols-[minmax(0,1fr)_14rem]";
 const FOOTER =
   "flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:px-5";
 const SAVE_BUTTON = "h-11 w-full shrink-0 sm:ml-auto sm:h-9 sm:w-44";
-const PREVIEW_SURFACE = "max-w-72 overflow-hidden rounded-xl border border-border bg-popover";
+const PREVIEW_SURFACE = "max-w-72 overflow-hidden rounded-panel border border-border bg-popover";
 
 const COUNTER_CLASS: Record<LimitState, string> = {
   within: "text-muted-foreground",
@@ -69,7 +69,7 @@ function ProfileSettingsSkeleton() {
           </div>
           <div className="space-y-2">
             <Skeleton className="h-4 w-12" />
-            <Skeleton className="h-36 w-full max-w-72 rounded-xl" />
+            <Skeleton className="h-36 w-full max-w-72 rounded-panel" />
           </div>
         </div>
       </div>
@@ -182,7 +182,7 @@ function AvatarControl({ model }: Readonly<Props>) {
         {!model.avatarError && <p className="text-xs text-muted-foreground">{avatarHint(model)}</p>}
       </div>
       <AlertDialog open={confirmingRemoval} onOpenChange={setConfirmingRemoval}>
-        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-lg">
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>Remover foto de perfil?</AlertDialogTitle>
             <AlertDialogDescription>Você volta a aparecer com as iniciais.</AlertDialogDescription>

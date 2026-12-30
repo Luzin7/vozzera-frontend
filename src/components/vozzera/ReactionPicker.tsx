@@ -60,7 +60,7 @@ export function ReactionPicker({
               type="button"
               aria-label={`Reagir com ${emoji}`}
               onClick={() => handleSelect(emoji)}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-base transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-control text-base transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
               {emoji}
             </button>

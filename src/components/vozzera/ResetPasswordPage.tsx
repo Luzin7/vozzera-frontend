@@ -106,7 +106,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
           </div>
 
           {error && (
-            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p className="rounded-nested bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}
             </p>
           )}
@@ -128,7 +128,7 @@ function ResetShell({ children }: { children: React.ReactNode }) {
           <Papo size={48} className="mx-auto mb-4" />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Vozzera</h1>
         </div>
-        <div className="rounded-xl border border-border bg-card p-6">{children}</div>
+        <div className="rounded-panel border border-border bg-card p-6">{children}</div>
       </div>
     </div>
   );

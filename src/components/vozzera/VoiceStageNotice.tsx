@@ -5,7 +5,7 @@ import { FantasmaMascot } from "@/components/vozzera/FantasmaMascot";
 import type { FantasmaVariant } from "@/components/vozzera/FantasmaMascot";
 
 const JOINING_TEXT = "Entrando na chamada…";
-const ACTION_CLASS = "h-11 rounded-[14px] md:h-9";
+const ACTION_CLASS = "h-11 md:h-9";
 
 type NoticeProps = {
   role: "status" | "alert";
@@ -45,7 +45,7 @@ export function VoiceStageNotice({
   onClose,
 }: Readonly<NoticeProps>) {
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center gap-4 rounded-[22px] bg-panel p-6 text-center shadow-card">
+    <div className="mx-auto flex max-w-sm flex-col items-center gap-4 rounded-dialog bg-panel p-6 text-center shadow-card">
       {mascot !== undefined && <FantasmaMascot variant={resolveMascotVariant(mascot)} size={48} />}
       <div role={role} className="space-y-1">
         <p className="text-base font-medium text-ink1">{title}</p>
