@@ -23,7 +23,7 @@ const makeProps = (overrides: Partial<ListProps> = {}): ListProps => ({
 });
 
 const renderList = (props: ListProps) => render(createElement(MessageList, props));
-const mascots = (container: HTMLElement) => container.querySelectorAll("svg[data-papo]");
+const mascots = (container: HTMLElement) => container.querySelectorAll("img[data-fantasma]");
 
 afterEach(cleanup);
 
@@ -33,7 +33,7 @@ describe("MessageList empty room", () => {
     const mascot = mascots(container)[0];
     const line = screen.getByText("Silêncio absoluto em #geral");
     expect(mascots(container)).toHaveLength(1);
-    expect(mascot?.getAttribute("data-papo")).toBe("neutral");
+    expect(mascot?.getAttribute("data-fantasma")).toBe("oi");
     expect(mascot?.getAttribute("width")).toBe("48");
     expect(mascot?.nextElementSibling).toBe(line);
   });
@@ -44,10 +44,13 @@ describe("MessageList empty room", () => {
     expect(mascots(container)).toHaveLength(0);
   });
 
-  it("keeps the mascot out of an empty search", () => {
+  it("shows the searching mascot in an empty search", () => {
     const { container } = renderList(makeProps({ searchQuery: "pizza" }));
+    const mascot = mascots(container)[0];
     expect(screen.getByText("Nenhuma mensagem encontrada")).toBeTruthy();
-    expect(mascots(container)).toHaveLength(0);
+    expect(mascots(container)).toHaveLength(1);
+    expect(mascot?.getAttribute("data-fantasma")).toBe("procurando");
+    expect(mascot?.getAttribute("width")).toBe("56");
   });
 
   it("keeps the mascot out of a failed history", () => {

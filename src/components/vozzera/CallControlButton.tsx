@@ -25,8 +25,8 @@ const TONE_VARIANTS = {
 
 const TONE_CLASSES: Readonly<Record<CallControlTone, string>> = {
   neutral: "",
-  alert: "bg-destructive/15 text-destructive shadow-none hover:bg-destructive/25",
-  active: "",
+  alert: "bg-danger-soft text-danger shadow-none hover:bg-danger-soft/80",
+  active: "bg-amber-soft text-amber hover:bg-amber-soft/80",
   danger: "",
 };
 

@@ -198,11 +198,11 @@ function DesktopMessageActions({
   onDelete: () => void;
 }>) {
   return (
-    <div className="pointer-events-none absolute right-0 top-0 z-20 hidden select-none gap-1 opacity-0 transition-opacity md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100 md:group-focus-within:pointer-events-auto md:focus-within:opacity-100">
+    <div className="pointer-events-none absolute right-1 top-1 z-20 hidden select-none gap-1 rounded-[12px] bg-panel/95 p-0.5 opacity-0 shadow-sheen backdrop-blur-sm transition-opacity md:flex md:group-hover:pointer-events-auto md:group-hover:opacity-100 md:group-focus-within:pointer-events-auto md:focus-within:opacity-100">
       {canReply && (
         <Button
-          variant="secondary"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground [&_svg]:size-4"
+          variant="ghost"
+          className="h-7 w-7 rounded-[10px] p-0 text-ink2 hover:bg-raised hover:text-ink1 [&_svg]:size-4"
           onClick={onReply}
         >
           <Reply />
@@ -211,8 +211,8 @@ function DesktopMessageActions({
       )}
       {isOwnMessage && (
         <Button
-          variant="secondary"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground [&_svg]:size-4"
+          variant="ghost"
+          className="h-7 w-7 rounded-[10px] p-0 text-ink2 hover:bg-raised hover:text-ink1 [&_svg]:size-4"
           onClick={onEdit}
         >
           <Pen />
@@ -221,8 +221,8 @@ function DesktopMessageActions({
       )}
       {canDeleteMessage && (
         <Button
-          variant="secondary"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive [&_svg]:size-4"
+          variant="ghost"
+          className="h-7 w-7 rounded-[10px] p-0 text-ink2 hover:bg-danger-soft hover:text-danger [&_svg]:size-4"
           onClick={onDelete}
         >
           <Trash2 />
@@ -273,15 +273,15 @@ export const MessageItem = memo(function MessageItem({
     <li
       data-message-id={message.id}
       tabIndex={-1}
-      className={`rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${grouped ? "" : "pt-4"} ${!isLast ? "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]" : ""}`}
+      className={`rounded-[12px] ${grouped ? "" : "pt-4"} ${!isLast ? "[content-visibility:auto] [contain-intrinsic-size:auto_4rem]" : ""}`}
     >
-      <div className="group relative flex gap-3 rounded-md px-1 py-0.5 hover:z-10 hover:bg-muted/40 sm:gap-4 sm:px-2">
+      <div className="group relative flex gap-3 rounded-[12px] px-1 py-0.5 transition-colors hover:z-10 hover:bg-hover/70 sm:gap-4 sm:px-2">
         <div className="w-10 shrink-0">
           {grouped ? (
             <time
               dateTime={message.createdAt}
               title={formatMessageDateTime(message.createdAt)}
-              className="block pt-0.5 text-right text-[11px] leading-5 text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-60"
+              className="block pt-0.5 text-right font-mono text-[11px] leading-5 tabular-nums text-ink3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-60"
             >
               {formatMessageTime(message.createdAt)}
             </time>
@@ -291,12 +291,12 @@ export const MessageItem = memo(function MessageItem({
               username={message.username}
               displayName={message.displayName}
               pointerOnly
-              className="block rounded-xl transition-opacity hover:opacity-80 motion-reduce:transition-none"
+              className="block rounded-[12px] transition-opacity hover:opacity-80 motion-reduce:transition-none"
             >
               <ProfileAvatar
                 username={message.username}
                 avatarURL={message.avatarURL}
-                className="h-10 w-10 rounded-xl text-sm"
+                className="h-10 w-10 rounded-[12px] text-sm"
               />
             </ProfileCardTrigger>
           )}
@@ -309,7 +309,7 @@ export const MessageItem = memo(function MessageItem({
                 userId={message.userId}
                 username={message.username}
                 displayName={message.displayName}
-                className="min-w-0 truncate rounded-sm text-[15px] font-semibold text-foreground hover:text-primary hover:underline"
+                className="min-w-0 truncate rounded-sm text-[15px] font-medium text-ink1 hover:text-amber hover:underline"
               >
                 {message.displayName || message.username}
               </ProfileCardTrigger>
@@ -317,7 +317,7 @@ export const MessageItem = memo(function MessageItem({
               <time
                 dateTime={message.createdAt}
                 title={formatMessageDateTime(message.createdAt)}
-                className="shrink-0 text-xs text-muted-foreground"
+                className="shrink-0 font-mono text-xs tabular-nums text-ink3"
               >
                 {formatMessageTime(message.createdAt)}
               </time>
@@ -338,14 +338,11 @@ export const MessageItem = memo(function MessageItem({
 
           {message.replyTo && (
             <div className="mb-1 flex min-w-0 max-w-full items-center gap-1.5 text-xs">
-              <CornerUpLeft
-                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span className="max-w-[40%] shrink-0 truncate font-semibold text-foreground/80">
+              <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden="true" />
+              <span className="max-w-[40%] shrink-0 truncate font-mono font-medium text-ink2">
                 @{message.replyTo.username}
               </span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate text-ink3">
                 {replyPreviewText(message.replyTo.content)}
               </span>
             </div>

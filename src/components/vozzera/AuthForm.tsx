@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AccountCreatedToast } from "@/components/vozzera/AccountCreatedToast";
 import { ForgotPasswordForm } from "@/components/vozzera/ForgotPasswordForm";
-import { PapoPose } from "@/components/vozzera/PapoPose";
+import { FantasmaMascot } from "@/components/vozzera/FantasmaMascot";
 import { login, register } from "@/lib/vozzera/api";
 import { authFormErrorMessageFor } from "@/lib/vozzera/auth-errors";
 import {
@@ -124,12 +124,16 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
   const displayNotice = notice ?? registeredNotice;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="flex min-h-screen items-center justify-center bg-desk px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <PapoPose pose={registeredNotice ? "festa" : "oi"} className="mx-auto -mb-1 h-28 w-28" />
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Vozzera</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <FantasmaMascot
+            variant={registeredNotice ? "festa" : "oi"}
+            size={112}
+            className="mx-auto -mb-1"
+          />
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-ink1">Vozzera</h1>
+          <p className="mt-1 text-sm text-ink2">
             Servidor privado de texto e voz. Só pra quem tem convite.
           </p>
         </div>
@@ -137,27 +141,27 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
         {displayNotice && (
           <p
             role="status"
-            className="mb-4 rounded-md bg-muted px-3 py-2 text-center text-sm text-muted-foreground"
+            className="mb-4 rounded-[14px] bg-raised px-3 py-2 text-center text-sm text-ink2"
           >
             {displayNotice}
           </p>
         )}
 
-        <div className="rounded-xl border border-border bg-card p-6">
+        <div className="rounded-[22px] bg-panel p-6 shadow-card">
           {mode === "forgot" ? (
             <ForgotPasswordForm onBack={() => changeMode("login")} />
           ) : (
             <>
-              <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+              <div className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-inset p-1">
                 {(["login", "register"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => changeMode(m)}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
                       mode === m
-                        ? "bg-background text-foreground"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "bg-raised font-medium text-amber shadow-sheen"
+                        : "text-ink2 hover:text-ink1"
                     }`}
                   >
                     {m === "login" ? "Entrar" : "Criar conta"}
@@ -236,7 +240,7 @@ export function AuthForm({ notice, onAuthenticated }: Readonly<Props>) {
                 )}
 
                 {error && (
-                  <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  <p className="rounded-[14px] bg-danger-soft px-3 py-2 text-sm text-danger">
                     {error}
                   </p>
                 )}
