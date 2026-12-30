@@ -81,4 +81,8 @@ export function themeMode(id: ThemeId): ThemeMode {
   return themeOption(id).mode;
 }
 
-export const THEME_BOOT_SCRIPT = `(function(){try{var ids=${JSON.stringify(THEME_IDS)};var stored=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var theme=ids.indexOf(stored)>=0?stored:${JSON.stringify(DEFAULT_THEME)};document.documentElement.setAttribute("data-theme",theme);}catch(error){}})();`;
+const THEME_COLORS: Record<ThemeId, string> = Object.fromEntries(
+  THEMES.map((theme) => [theme.id, theme.themeColor]),
+) as Record<ThemeId, string>;
+
+export const THEME_BOOT_SCRIPT = `(function(){try{var ids=${JSON.stringify(THEME_IDS)};var colors=${JSON.stringify(THEME_COLORS)};var stored=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});var theme=ids.indexOf(stored)>=0?stored:${JSON.stringify(DEFAULT_THEME)};document.documentElement.setAttribute("data-theme",theme);var meta=document.querySelector('meta[name="theme-color"]');if(!meta){meta=document.createElement("meta");meta.setAttribute("name","theme-color");document.head.appendChild(meta);}meta.setAttribute("content",colors[theme]);}catch(error){}})();`;

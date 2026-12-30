@@ -85,23 +85,61 @@ describe("applying a theme", () => {
 });
 
 describe("theme boot script", () => {
-  it("applies the saved theme before the app loads", () => {
+  const addThemeColorMeta = (content: string) => {
+    const meta = document.createElement("meta");
+    meta.setAttribute("name", "theme-color");
+    meta.setAttribute("content", content);
+    document.head.append(meta);
+    return meta;
+  };
+
+  it("applies the saved theme and its theme color before the app loads", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "nevoa");
     document.documentElement.removeAttribute("data-theme");
+    const meta = addThemeColorMeta("#12171d");
 
     runBootScript();
 
     expect(document.documentElement.getAttribute("data-theme")).toBe("nevoa");
+    expect(meta.getAttribute("content")).toBe("#141b25");
   });
 
-  it("applies the default when there is no saved theme", () => {
+  it("applies the light theme color before paint so claro does not flash dark chrome", () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "claro");
+    const meta = addThemeColorMeta("#12171d");
+
     runBootScript();
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("claro");
+    expect(meta.getAttribute("content")).toBe("#f6f8fb");
+  });
+
+  it("applies the default theme and color when there is no saved theme", () => {
+    const meta = addThemeColorMeta("#f6f8fb");
+
+    runBootScript();
+
     expect(document.documentElement.getAttribute("data-theme")).toBe("vozzera");
+    expect(meta.getAttribute("content")).toBe("#12171d");
   });
 
   it("falls back to the default for an invalid saved theme", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "neon");
+    const meta = addThemeColorMeta("#f6f8fb");
+
     runBootScript();
+
     expect(document.documentElement.getAttribute("data-theme")).toBe("vozzera");
+    expect(meta.getAttribute("content")).toBe("#12171d");
+  });
+
+  it("creates the theme-color meta when the head has none", () => {
+    localStorage.setItem(THEME_STORAGE_KEY, "meia-noite");
+
+    runBootScript();
+
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(
+      "#0a0c0f",
+    );
   });
 });

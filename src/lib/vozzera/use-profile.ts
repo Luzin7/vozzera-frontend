@@ -43,6 +43,7 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
   const previewRef = useRef("");
   const pendingRef = useRef<PendingAvatar | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -140,11 +141,13 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
   );
 
   const save = useCallback(async () => {
+    if (savingRef.current) return;
     const invalid = profileError(profile);
     if (invalid) {
       failForm(invalid);
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError("");
     setDisplayNameError("");
@@ -177,6 +180,7 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
       }
       failForm("Não foi possível salvar o perfil. Tente de novo.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }, [profile, persistAvatar, failDisplayName, failForm, onSaved]);

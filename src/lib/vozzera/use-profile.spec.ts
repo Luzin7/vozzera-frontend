@@ -247,6 +247,30 @@ describe("useProfile avatar", () => {
     expect(result.current.avatarPreview).toBe("");
   });
 
+  it("ignores a second save while the first is still running", async () => {
+    let finishUpload: (value: { avatar_url: string }) => void = () => undefined;
+    vi.mocked(uploadAvatar).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishUpload = resolve;
+        }),
+    );
+    const { result } = await openProfileWithPreview();
+
+    let first = Promise.resolve();
+    act(() => {
+      first = result.current.save();
+      void result.current.save();
+    });
+    await act(async () => {
+      finishUpload({ avatar_url: "/api/avatars/new" });
+      await first;
+    });
+
+    expect(uploadAvatar).toHaveBeenCalledTimes(1);
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the preview and reports an upload failure apart from the form error", async () => {
     vi.mocked(uploadAvatar).mockRejectedValue(new ApiError(500, "falhou"));
     const { result } = await openProfileWithPreview();
