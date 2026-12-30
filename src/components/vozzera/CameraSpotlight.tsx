@@ -27,12 +27,12 @@ function SpotlightVideo({ participant }: Readonly<{ participant: SpotlightPartic
       <ProfileAvatar
         username={participant.username ?? participant.name}
         avatarURL={participant.avatarURL}
-        className="h-24 w-24 rounded-2xl text-2xl"
+        className="h-24 w-24 rounded-[calc(var(--radius-panel)-0.5rem)] text-2xl"
       />
     );
   }
   return (
-    <div className="relative aspect-video max-h-full w-full max-w-6xl overflow-hidden rounded-lg">
+    <div className="relative aspect-video max-h-full w-full max-w-6xl overflow-hidden rounded-panel">
       <CameraTileVideo
         identity={participant.identity}
         name={participant.name}
@@ -60,7 +60,7 @@ function SpotlightThumbnail({ participant }: Readonly<{ participant: SpotlightPa
     <ProfileAvatar
       username={participant.username ?? participant.name}
       avatarURL={participant.avatarURL}
-      className="h-10 w-10 rounded-xl text-xs"
+      className="h-10 w-10 rounded-[calc(var(--radius-panel)-0.5rem)] text-xs"
     />
   );
 }
@@ -90,9 +90,9 @@ export function CameraSpotlight({
         }}
       >
         <DialogTitle className="sr-only">Vídeo de {participant.name}</DialogTitle>
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-panel border border-border bg-card">
           <SpotlightVideo participant={participant} />
-          <span className="absolute bottom-3 left-3 z-20 rounded-md bg-background/80 px-2 py-1 text-sm text-foreground">
+          <span className="absolute bottom-3 left-3 z-20 rounded-[calc(var(--radius-panel)-0.75rem)] bg-background/80 px-2 py-1 text-sm text-foreground">
             {participant.name}
           </span>
           <Button
@@ -110,12 +110,12 @@ export function CameraSpotlight({
               <button
                 key={item.identity}
                 type="button"
-                className="relative flex aspect-video h-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border bg-card text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="relative flex aspect-video h-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-panel border border-border bg-card text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => onSelect(item)}
                 title={`Ampliar vídeo de ${item.name}`}
               >
                 <SpotlightThumbnail participant={item} />
-                <span className="absolute bottom-1 left-1 z-20 max-w-[calc(100%-0.5rem)] truncate rounded bg-background/80 px-1 text-xs">
+                <span className="absolute bottom-1 left-1 z-20 max-w-[calc(100%-0.5rem)] truncate rounded-nested bg-background/80 px-1 text-xs">
                   {item.name}
                 </span>
               </button>

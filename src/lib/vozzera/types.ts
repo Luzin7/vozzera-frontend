@@ -32,6 +32,12 @@ export type ReplyPreview = {
   content: string;
 };
 
+export type MessageReaction = {
+  emoji: string;
+  count: number;
+  user_ids: string[];
+};
+
 export type ChatAttachment = {
   id: string;
   content_type: string;
@@ -51,6 +57,35 @@ export type HistoryMessage = {
   avatar_url?: string;
   reply_to?: ReplyPreview | null;
   attachments?: ChatAttachment[];
+  reactions?: MessageReaction[];
+};
+
+export type DMReaction = {
+  emoji: string;
+  count: number;
+  user_ids: string[];
+};
+
+export type DMPeer = {
+  user_id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+};
+
+export type DMLastMessage = {
+  id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+};
+
+export type DMConversation = {
+  id: string;
+  peer: DMPeer;
+  last_message: DMLastMessage | null;
+  last_message_at: string | null;
+  created_at: string;
 };
 
 export type LoginResponse = {
@@ -77,6 +112,9 @@ export type InboundEventType =
   | "message"
   | "typing.start"
   | "typing.stop"
+  | "dm.message"
+  | "dm.typing.start"
+  | "dm.typing.stop"
   | "voice.away.enter"
   | "voice.away.leave"
   | "voice.leave";
@@ -88,6 +126,7 @@ export type InboundEvent = {
   ts: string;
   data: {
     room_id?: string;
+    conversation_id?: string;
     sid?: string;
     content?: string;
     reply_to_message_id?: string;
@@ -138,6 +177,17 @@ export type OutboundEvent =
       updated_at?: string;
       reply_to?: ReplyPreview | null;
       attachments?: ChatAttachment[];
+      reactions?: MessageReaction[];
+    }
+  | {
+      type: "reaction";
+      action: "added" | "removed";
+      room_id: string;
+      message_id: string;
+      emoji: string;
+      user_id: string;
+      username: string;
+      count: number;
     }
   | {
       type: "message";
@@ -218,6 +268,50 @@ export type OutboundEvent =
       room_id: string;
       started_at: string | null;
       server_ts: string;
+    }
+  | {
+      type: "dm.message.created";
+      id: string;
+      conversation_id: string;
+      user_id: string;
+      username: string;
+      display_name?: string | undefined;
+      avatar_url?: string | undefined;
+      content: string;
+      created_at: string;
+      reply_to?: ReplyPreview | null;
+      reactions?: DMReaction[];
+      attachments?: ChatAttachment[];
+    }
+  | {
+      type: "dm.message.updated";
+      id: string;
+      conversation_id: string;
+      user_id: string;
+      content: string;
+      updated_at: string;
+    }
+  | {
+      type: "dm.message.deleted";
+      id: string;
+      conversation_id: string;
+      user_id: string;
+    }
+  | {
+      type: "dm.reaction_added" | "dm.reaction_removed";
+      conversation_id: string;
+      message_id: string;
+      emoji: string;
+      user_id: string;
+      username: string;
+      count: number;
+    }
+  | {
+      type: "dm.typing";
+      action: "start" | "stop";
+      conversation_id: string;
+      user_id: string;
+      username: string;
     };
 
 export const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
@@ -260,6 +354,7 @@ export type ChatMessage = {
   updatedAt: string;
   replyTo: ReplyPreview | null;
   attachments?: ChatAttachment[];
+  reactions?: MessageReaction[];
 };
 
 export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => ({
@@ -274,6 +369,7 @@ export const fromHistory = (m: HistoryMessage, roomId: string): ChatMessage => (
   updatedAt: m.updated_at ?? "",
   replyTo: m.reply_to ?? null,
   attachments: m.attachments ?? [],
+  reactions: m.reactions ?? [],
 });
 
 export const fromEvent = (
@@ -290,6 +386,7 @@ export const fromEvent = (
   updatedAt: e.updated_at ?? "",
   replyTo: e.reply_to ?? null,
   attachments: e.attachments ?? [],
+  reactions: e.reactions ?? [],
 });
 
 export const MAX_MESSAGE_LENGTH = 2000;

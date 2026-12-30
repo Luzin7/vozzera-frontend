@@ -28,9 +28,9 @@ export type CompactParticipantProps = {
 };
 
 const ITEM_CLASS =
-  "relative flex h-12 w-36 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-2 lg:w-full";
+  "relative flex h-12 w-36 shrink-0 items-center gap-2 rounded-panel border border-border bg-card px-2 lg:w-full";
 const TRIGGER_CLASS =
-  "group/volume absolute inset-0 cursor-pointer rounded-lg transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
+  "group/volume absolute inset-0 cursor-pointer rounded-panel transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 const AVATAR_BASE_CLASS =
   "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold ring-offset-card transition-[box-shadow] duration-150 motion-reduce:transition-none";
 

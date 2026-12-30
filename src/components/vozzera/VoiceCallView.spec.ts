@@ -105,9 +105,9 @@ describe("VoiceCallView heading", () => {
 
   it("puts the listening mascot beside the lone user hint", () => {
     const { container } = renderView(makeProps({ tiles: [makeTile()] }));
-    const mascots = container.querySelectorAll("svg[data-papo]");
+    const mascots = container.querySelectorAll("img[data-fantasma]");
     expect(mascots).toHaveLength(1);
-    expect(mascots[0]?.getAttribute("data-papo")).toBe("listening");
+    expect(mascots[0]?.getAttribute("data-fantasma")).toBe("ouvindo");
     expect(mascots[0]?.getAttribute("width")).toBe("32");
     expect(mascots[0]?.parentElement?.textContent).toBe("Quem entrar na chamada aparece aqui.");
   });
@@ -115,12 +115,12 @@ describe("VoiceCallView heading", () => {
   it("leaves the mascot to the call chat while it is open", () => {
     const { container } = renderView(makeProps({ tiles: [makeTile()], chatOpen: true }));
     expect(screen.getByText("Quem entrar na chamada aparece aqui.")).toBeTruthy();
-    expect(container.querySelectorAll("svg[data-papo]")).toHaveLength(0);
+    expect(container.querySelectorAll("img[data-fantasma]")).toHaveLength(0);
   });
 
   it("keeps the mascot out of a call with company", () => {
     const { container } = renderView(makeProps());
-    expect(container.querySelectorAll("svg[data-papo]")).toHaveLength(0);
+    expect(container.querySelectorAll("img[data-fantasma]")).toHaveLength(0);
   });
 });
 
@@ -226,11 +226,11 @@ describe("VoiceCallView join failure", () => {
     expect(onJoinListenOnly).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the sad mascot above the failure", () => {
+  it("shows the disconnected mascot above the failure", () => {
     const { container } = renderView(failed());
-    const mascots = container.querySelectorAll("svg[data-papo]");
+    const mascots = container.querySelectorAll("img[data-fantasma]");
     expect(mascots).toHaveLength(1);
-    expect(mascots[0]?.getAttribute("data-papo")).toBe("sad");
+    expect(mascots[0]?.getAttribute("data-fantasma")).toBe("caiu");
     expect(mascots[0]?.getAttribute("width")).toBe("48");
   });
 
@@ -262,7 +262,7 @@ describe("VoiceCallView exit notice", () => {
 
   it("stays without a mascot", () => {
     const { container } = renderView(exited());
-    expect(container.querySelectorAll("svg[data-papo]")).toHaveLength(0);
+    expect(container.querySelectorAll("img[data-fantasma]")).toHaveLength(0);
   });
 });
 
@@ -287,16 +287,22 @@ describe("VoiceCallView hidden stage", () => {
     expect(container.firstElementChild?.className).toContain("flex-1");
   });
 
-  it("closes the control strip with a bottom edge above the chat", () => {
+  it("renders a borderless floating control strip above the chat", () => {
     renderView(makeProps({ stageHidden: true }));
-    expect(micButton().closest("div")?.classList.contains("border-b")).toBe(true);
-    expect(micButton().closest("div")?.classList.contains("border-t")).toBe(false);
+    const bar = micButton().closest("div");
+    expect(bar?.classList.contains("border-b")).toBe(false);
+    expect(bar?.classList.contains("border-t")).toBe(false);
+    expect(bar?.classList.contains("bg-glass-bar")).toBe(true);
+    expect(bar?.classList.contains("shadow-float")).toBe(true);
   });
 
-  it("keeps the top edge under a visible stage", () => {
+  it("renders a borderless floating control dock under a visible stage", () => {
     renderView(makeProps());
-    expect(micButton().closest("div")?.classList.contains("border-t")).toBe(true);
-    expect(micButton().closest("div")?.classList.contains("border-b")).toBe(false);
+    const bar = micButton().closest("div");
+    expect(bar?.classList.contains("border-t")).toBe(false);
+    expect(bar?.classList.contains("border-b")).toBe(false);
+    expect(bar?.classList.contains("bg-glass-bar")).toBe(true);
+    expect(bar?.classList.contains("shadow-float")).toBe(true);
   });
 
   it("reports the reconnect over the control strip", () => {
@@ -325,14 +331,15 @@ describe("VoiceCallView hidden stage", () => {
 describe("VoiceCallView controls", () => {
   it("marks a muted microphone with a red icon on a tinted button", () => {
     renderView(makeProps({ micEnabled: false }));
-    expect(micButton().className).toContain("bg-destructive/15");
-    expect(micButton().className).toContain("text-destructive");
+    expect(micButton().className).toContain("bg-danger-soft");
+    expect(micButton().className).toContain("text-danger");
     expect(micButton().className).not.toContain("text-destructive-foreground");
   });
 
   it("marks deafen with a red icon on a tinted button", () => {
     renderView(makeProps({ deafen: true }));
-    expect(deafenButton().className).toContain("bg-destructive/15");
+    expect(deafenButton().className).toContain("bg-danger-soft");
+    expect(deafenButton().className).toContain("text-danger");
     expect(deafenButton().className).not.toContain("text-destructive-foreground");
   });
 
@@ -411,5 +418,25 @@ describe("VoiceCallView controls", () => {
     fireEvent.click(leaveButton());
     act(() => vi.advanceTimersByTime(LEAVE_TRANSITION_MS));
     expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("VoiceCallView screen share echo warning", () => {
+  const ECHO_WARNING =
+    "O áudio da chamada pode dar eco neste compartilhamento. Para evitar, compartilhe uma aba específica em vez da tela inteira.";
+
+  it("shows the echo warning inside an output element while actively sharing when provided", () => {
+    renderView(makeProps({ screenShareEnabled: true, screenShareEchoWarning: ECHO_WARNING }));
+    const warning = screen.getByText(ECHO_WARNING);
+    expect(warning.closest("output")?.textContent).toBe(ECHO_WARNING);
+  });
+
+  it("hides the echo warning when not sharing or when warning is null", () => {
+    renderView(makeProps({ screenShareEnabled: false, screenShareEchoWarning: ECHO_WARNING }));
+    expect(screen.queryByText(ECHO_WARNING)).toBeNull();
+
+    cleanup();
+    renderView(makeProps({ screenShareEnabled: true, screenShareEchoWarning: null }));
+    expect(screen.queryByText(ECHO_WARNING)).toBeNull();
   });
 });

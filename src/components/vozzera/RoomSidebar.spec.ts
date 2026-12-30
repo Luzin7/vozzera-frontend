@@ -80,10 +80,12 @@ afterEach(() => {
 });
 
 describe("RoomSidebar brand", () => {
-  it("shows the Papo glyph next to the name", () => {
+  it("shows the Fantasma glyph next to the name", () => {
     const view = renderSidebar();
 
-    expect(view.container.querySelector("img")?.getAttribute("src")).toBe("/icons/glyph.svg");
+    expect(view.container.querySelector("img")?.getAttribute("src")).toBe(
+      "/mascot/fantasma-glifo.svg",
+    );
   });
 
   it("labels the sections in sentence case", () => {
@@ -158,6 +160,16 @@ describe("RoomSidebar voice row", () => {
     expect(voiceRow().textContent).toContain("Conectando…");
     expect(callTime()).toBeNull();
   });
+
+  it("highlights the call chat action button and shows an unread badge", () => {
+    renderSidebar({ unread: { v1: 3 } });
+
+    const chatButton = screen.getByRole("button", {
+      name: "Chat da chamada resenha (3 não lidas)",
+    });
+    expect(chatButton.className).toContain("text-primary");
+    expect(within(chatButton).getByText("3")).toBeTruthy();
+  });
 });
 
 describe("RoomSidebar live profiles", () => {
@@ -202,5 +214,29 @@ describe("RoomSidebar call row menu", () => {
     renderSidebar({ voiceParticipants: [{ identity: "u2", name: "bia", isLocal: false }] });
     fireEvent.click(screen.getByRole("button", { name: "Ajustar volume de bia" }));
     expect(screen.getByRole("button", { name: "Ver perfil de bia" })).toBeTruthy();
+  });
+});
+
+describe("RoomSidebar direct messages", () => {
+  it("renders DM row with unread badge and invokes onSelectDM", () => {
+    const onSelectDM = vi.fn();
+    const dm = {
+      id: "dm-1",
+      peer: { user_id: "u2", username: "carol", display_name: "Carol Dias", avatar_url: "" },
+      last_message: null,
+      last_message_at: null,
+      created_at: "2026-12-01T10:00:00Z",
+    };
+
+    renderSidebar({
+      dms: [dm],
+      unread: { "dm:dm-1": 3 },
+      onSelectDM,
+    });
+
+    expect(screen.getByText("Mensagens diretas")).toBeTruthy();
+    expect(screen.getByText("3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Carol Dias/ }));
+    expect(onSelectDM).toHaveBeenCalledWith(dm);
   });
 });

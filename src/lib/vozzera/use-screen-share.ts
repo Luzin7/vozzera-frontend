@@ -8,6 +8,10 @@ import type {
 } from "livekit-client";
 import { ScreenSharePresets, Track } from "livekit-client";
 import {
+  SCREEN_SHARE_ECHO_ACTIVE_WARNING,
+  shouldShowScreenShareEchoWarning,
+} from "@/lib/vozzera/screen-share-audio";
+import {
   screenShareAudioCaptureOptions,
   screenShareProfileFor,
   screenSharePublishOptions,
@@ -27,6 +31,7 @@ export type ScreenShareResult = {
   screenShareEnabled: boolean;
   screenShares: ScreenShare[];
   localPreview: ScreenShare | null;
+  echoWarning: string | null;
   setScreenShare: (
     room: import("livekit-client").Room,
     enabled: boolean,
@@ -61,6 +66,7 @@ export function useScreenShare(): ScreenShareResult {
   const [screenShares, setScreenShares] = useState<ScreenShare[]>([]);
   const shownTracksRef = useRef(new Set<import("livekit-client").Track>());
   const [localPreview, setLocalPreview] = useState<ScreenShare | null>(null);
+  const [echoWarning, setEchoWarning] = useState<string | null>(null);
 
   const setScreenShare = useCallback(
     async (
@@ -72,6 +78,7 @@ export function useScreenShare(): ScreenShareResult {
         await room.localParticipant.setScreenShareEnabled(false);
         setSharingEnabled(false);
         setLocalPreview(null);
+        setEchoWarning(null);
         return;
       }
 
@@ -103,7 +110,16 @@ export function useScreenShare(): ScreenShareResult {
           .catch(() => undefined);
       }
 
+      const audioPublication = room.localParticipant.getTrackPublication(
+        Track.Source.ScreenShareAudio,
+      );
+      const showEchoWarning = shouldShowScreenShareEchoWarning({
+        audioTrack: audioPublication?.audioTrack?.mediaStreamTrack,
+        videoTrack: track?.mediaStreamTrack,
+      });
+
       setSharingEnabled(true);
+      setEchoWarning(showEchoWarning ? SCREEN_SHARE_ECHO_ACTIVE_WARNING : null);
       setLocalPreview(
         track ? { id: "local", identity: room.localParticipant.identity, name, track } : null,
       );
@@ -167,10 +183,15 @@ export function useScreenShare(): ScreenShareResult {
 
   const onLocalTrackUnpublished = useCallback(
     (publication: import("livekit-client").LocalTrackPublication) => {
+      if (publication.source === Track.Source.ScreenShareAudio) {
+        setEchoWarning(null);
+        return;
+      }
       if (publication.source !== Track.Source.ScreenShare) return;
 
       setSharingEnabled(false);
       setLocalPreview(null);
+      setEchoWarning(null);
     },
     [],
   );
@@ -180,12 +201,14 @@ export function useScreenShare(): ScreenShareResult {
     shownTracksRef.current.clear();
     setScreenShares([]);
     setLocalPreview(null);
+    setEchoWarning(null);
   }, []);
 
   return {
     screenShareEnabled: sharingEnabled,
     screenShares,
     localPreview,
+    echoWarning,
     setScreenShare,
     applyScreenShareIntent,
     onTrackSubscribed,

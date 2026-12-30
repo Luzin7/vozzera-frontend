@@ -2,10 +2,20 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DisconnectReason, RoomEvent } from "livekit-client";
 import { api, ApiError } from "@/lib/vozzera/api";
 import { stopIdleDetection } from "@/lib/vozzera/idle-detection";
+import { showLocalNotification } from "@/lib/vozzera/notifications";
 import type { VoiceLeave } from "@/lib/vozzera/types";
 import { useVoice } from "@/lib/vozzera/useVoice";
+
+vi.mock("@/lib/vozzera/notifications", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/vozzera/notifications")>();
+  return {
+    ...actual,
+    showLocalNotification: vi.fn(async () => undefined),
+  };
+});
 
 const fakeLiveKit = vi.hoisted(() => {
   type FakeRoomOptions = { disconnectOnPageLeave?: boolean };
@@ -57,12 +67,32 @@ const fakeLiveKit = vi.hoisted(() => {
       return room;
     }
 
-    on() {
+    private readonly listeners = new Map<string, Array<(...args: unknown[]) => void>>();
+
+    on(event: string, listener: (...args: unknown[]) => void) {
+      const current = this.listeners.get(event) ?? [];
+      current.push(listener);
+      this.listeners.set(event, current);
       return this;
     }
 
-    off() {
+    off(event: string, listener?: (...args: unknown[]) => void) {
+      if (!listener) {
+        this.listeners.delete(event);
+        return this;
+      }
+      const current = this.listeners.get(event) ?? [];
+      this.listeners.set(
+        event,
+        current.filter((item) => item !== listener),
+      );
       return this;
+    }
+
+    emit(event: string, ...args: unknown[]) {
+      for (const listener of [...(this.listeners.get(event) ?? [])]) {
+        listener(...args);
+      }
     }
   }
 
@@ -475,5 +505,278 @@ describe("useVoice leave signalling", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     expect(calls).toEqual(["room.disconnect"]);
+  });
+});
+
+function tokenCalls() {
+  return vi.mocked(api).mock.calls.filter(([path]) => path === "/api/voice/token");
+}
+
+function emitFailedReconnect(
+  room: InstanceType<typeof fakeLiveKit.FakeRoom>,
+  event: RoomEvent = RoomEvent.Reconnecting,
+) {
+  room.emit(event);
+  room.emit(RoomEvent.Disconnected, undefined);
+}
+
+function pendingAbortableTokenFetch() {
+  let capturedSignal: AbortSignal | undefined;
+  vi.mocked(api).mockImplementationOnce((_path, opts) => {
+    const signal = opts?.signal as AbortSignal | undefined;
+    capturedSignal = signal;
+    return new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), {
+        once: true,
+      });
+    });
+  });
+  return () => capturedSignal;
+}
+
+describe("useVoice expired-token reconnect", () => {
+  it("refetches /api/voice/token once and reconnects after a failed reconnect", async () => {
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    expect(tokenCalls()).toHaveLength(2);
+    expect(fakeLiveKit.FakeRoom.instances).toHaveLength(2);
+    expect(result.current.status).toBe("connected");
+    expect(result.current.activeRoomId).toBe("r1");
+  });
+
+  it("refetches /api/voice/token once after SignalReconnecting ends with undefined reason", async () => {
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      emitFailedReconnect(room, RoomEvent.SignalReconnecting);
+    });
+
+    expect(tokenCalls()).toHaveLength(2);
+    expect(result.current.status).toBe("connected");
+  });
+
+  it("does not refetch on intentional disconnect even if reconnect was in progress", async () => {
+    const { result, room } = await joinRoom("r1");
+    room.disconnect.mockImplementationOnce(async () => {
+      room.emit(RoomEvent.Reconnecting);
+      room.emit(RoomEvent.Disconnected, DisconnectReason.CLIENT_INITIATED);
+    });
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("does not refetch when going away", async () => {
+    const { result, room } = await joinRoom("r1");
+    room.disconnect.mockImplementationOnce(async () => {
+      emitFailedReconnect(room);
+    });
+
+    await act(async () => {
+      await result.current.goAway("idle");
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+    expect(result.current.status).toBe("away");
+  });
+
+  it("does not refetch on pagehide followed by Disconnected(undefined)", async () => {
+    const { room } = await joinRoom("r1");
+    room.disconnect.mockImplementationOnce(async () => {
+      emitFailedReconnect(room);
+    });
+
+    await act(async () => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+  });
+
+  it("does not refetch on Disconnected(undefined) without prior reconnect", async () => {
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      room.emit(RoomEvent.Disconnected, undefined);
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.exitNotice?.reason).toBe("connection");
+  });
+
+  it("does not refetch after a reconnect recovers and then disconnects with undefined", async () => {
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      room.emit(RoomEvent.Reconnecting);
+      room.emit(RoomEvent.Reconnected);
+      room.emit(RoomEvent.Disconnected, undefined);
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.exitNotice?.reason).toBe("connection");
+  });
+
+  it("does not refetch when disconnected after unmount", async () => {
+    const { room, unmount } = await joinRoom("r1");
+
+    await act(async () => {
+      room.emit(RoomEvent.Reconnecting);
+      unmount();
+      room.emit(RoomEvent.Disconnected, undefined);
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+  });
+
+  it("does not refetch after a server-issued disconnect reason", async () => {
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      room.emit(RoomEvent.Reconnecting);
+      room.emit(RoomEvent.Disconnected, DisconnectReason.PARTICIPANT_REMOVED);
+    });
+
+    expect(tokenCalls()).toHaveLength(1);
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("stops after the bounded attempt when the rejoined room immediately fails again", async () => {
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    await act(async () => {
+      emitFailedReconnect(fakeLiveKit.FakeRoom.latest());
+    });
+
+    expect(tokenCalls()).toHaveLength(2);
+    expect(fakeLiveKit.FakeRoom.instances).toHaveLength(2);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.exitNotice?.reason).toBe("connection");
+  });
+
+  it("allows another bounded rejoin after the retry window rolls over", async () => {
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const { result, room } = await joinRoom("r1");
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    nowSpy.mockReturnValue(62_000);
+    await act(async () => {
+      emitFailedReconnect(fakeLiveKit.FakeRoom.latest());
+    });
+
+    expect(tokenCalls()).toHaveLength(3);
+    expect(fakeLiveKit.FakeRoom.instances).toHaveLength(3);
+    expect(result.current.status).toBe("connected");
+  });
+
+  it("stops without retrying when /api/voice/token rejects the session with 401", async () => {
+    const { result, room } = await joinRoom("r1");
+    vi.mocked(api).mockRejectedValueOnce(new ApiError(401, "Sessão expirada"));
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    expect(tokenCalls()).toHaveLength(2);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.activeRoomId).toBeNull();
+    expect(result.current.joinFailure).toBeNull();
+  });
+
+  it("aborts an in-flight token refetch on intentional disconnect without setting joinFailure", async () => {
+    const { result, room } = await joinRoom("r1");
+    const getSignal = pendingAbortableTokenFetch();
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    await act(async () => {
+      await result.current.disconnect();
+    });
+
+    expect(getSignal()?.aborted).toBe(true);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.joinFailure).toBeNull();
+  });
+
+  it("aborts an in-flight token refetch on unmount", async () => {
+    const { room, unmount } = await joinRoom("r1");
+    const getSignal = pendingAbortableTokenFetch();
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    await act(async () => {
+      unmount();
+    });
+
+    expect(getSignal()?.aborted).toBe(true);
+  });
+
+  it("aborts an in-flight token refetch when a new connect starts", async () => {
+    const { result, room } = await joinRoom("r1");
+    const getSignal = pendingAbortableTokenFetch();
+
+    await act(async () => {
+      emitFailedReconnect(room);
+    });
+
+    await act(async () => {
+      await result.current.connect("r2");
+    });
+
+    expect(getSignal()?.aborted).toBe(true);
+    expect(result.current.status).toBe("connected");
+    expect(result.current.activeRoomId).toBe("r2");
+    expect(result.current.joinFailure).toBeNull();
+  });
+});
+
+describe("useVoice notifications", () => {
+  it("uses showLocalNotification with voice tag and deep link data on join and leave", async () => {
+    window.localStorage.setItem("vozzera:notifications-enabled", "1");
+    vi.stubGlobal("Notification", { permission: "granted" });
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    vi.mocked(showLocalNotification).mockClear();
+
+    const { room } = await joinRoom("r1");
+    const remote = { identity: "other", name: "Ana" };
+
+    act(() => {
+      room.emit(RoomEvent.ParticipantConnected, remote);
+      room.emit(RoomEvent.ParticipantDisconnected, remote);
+    });
+
+    expect(showLocalNotification).toHaveBeenCalledWith("Chamada de voz", {
+      body: "Ana entrou na chamada",
+      tag: "voice:r1",
+      data: { roomId: "r1", url: "/?room=r1" },
+    });
+    expect(showLocalNotification).toHaveBeenCalledWith("Chamada de voz", {
+      body: "Ana saiu da chamada",
+      tag: "voice:r1",
+      data: { roomId: "r1", url: "/?room=r1" },
+    });
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    window.localStorage.clear();
   });
 });

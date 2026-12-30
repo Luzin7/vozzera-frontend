@@ -1,22 +1,36 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  addReaction,
+  advanceSessionEpoch,
   api,
   ApiError,
+  createOrGetDM,
   createRoom,
+  deleteDMMessage,
+  deletePushSubscription,
   deleteRoom,
   getCurrentUser,
+  getPushConfig,
   isDisplayNameTaken,
   isUnauthorized,
+  listDMMessages,
+  listDMs,
   listMessages,
   listRooms,
+  login,
   parseNextBefore,
   probeCurrentUser,
   register,
+  removeReaction,
   requestPasswordReset,
   resetPassword,
+  savePushSubscription,
+  setUnauthorizedHandler,
+  updateDMMessage,
   updateEmail,
   updateRoom,
+  uploadAvatar,
   wsUrl,
 } from "@/lib/vozzera/api";
 
@@ -365,7 +379,10 @@ describe("isDisplayNameTaken", () => {
 });
 
 describe("probeCurrentUser", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
 
   it("checks the session with a timeout", async () => {
     const fetchMock = vi.fn(
@@ -379,6 +396,169 @@ describe("probeCurrentUser", () => {
       expect.stringContaining("/api/me"),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+  });
+
+  it("does not trigger the global unauthorized handler on 401", async () => {
+    const onUnauthorized = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response("Token inválido", { status: 401 }),
+    );
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(probeCurrentUser()).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("notifyUnauthorized");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("unauthorized handler", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("triggers the global unauthorized handler on 401 by default", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Token inválido", { status: 401 })),
+    );
+
+    await expect(api("/api/rooms")).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not trigger the global unauthorized handler for unauthenticated auth endpoints", async () => {
+    const onUnauthorized = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response("Credenciais inválidas", { status: 401 }),
+    );
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(login("luan", "errada")).rejects.toMatchObject({ status: 401 });
+    await expect(
+      register({
+        username: "luan",
+        password: "secret",
+        email: "luan@example.com",
+        inviteCode: "convite",
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(requestPasswordReset("luan@example.com")).rejects.toMatchObject({ status: 401 });
+    await expect(resetPassword("tok", "nova")).rejects.toMatchObject({ status: 401 });
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init).not.toHaveProperty("notifyUnauthorized");
+    }
+  });
+
+  it("ignores a late 401 from a previous session epoch", async () => {
+    let resolveFetch: (response: Response) => void = () => undefined;
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    const pending = api("/api/presence");
+    advanceSessionEpoch();
+    resolveFetch(new Response("Token inválido", { status: 401 }));
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("triggers the global unauthorized handler when a 401 matches the current session epoch", async () => {
+    let resolveFetch: (response: Response) => void = () => undefined;
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve;
+          }),
+      ),
+    );
+
+    advanceSessionEpoch();
+    const pending = api("/api/presence");
+    resolveFetch(new Response("Token inválido", { status: 401 }));
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+});
+
+class FakeXMLHttpRequest {
+  static latest: FakeXMLHttpRequest | null = null;
+  status = 0;
+  responseText = "";
+  withCredentials = false;
+  timeout = 0;
+  upload = { onprogress: null as ((event: ProgressEvent) => void) | null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+
+  constructor() {
+    FakeXMLHttpRequest.latest = this;
+  }
+
+  open() {}
+  send() {}
+  abort() {
+    this.onabort?.();
+  }
+}
+
+describe("uploadAvatar unauthorized epoch guard", () => {
+  afterEach(() => {
+    FakeXMLHttpRequest.latest = null;
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("ignores a late 401 from a previous session epoch", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("XMLHttpRequest", FakeXMLHttpRequest);
+
+    const pending = uploadAvatar(new Blob(["img"]), new AbortController().signal, () => undefined);
+    advanceSessionEpoch();
+    if (!FakeXMLHttpRequest.latest) throw new Error("XMLHttpRequest was not constructed");
+    FakeXMLHttpRequest.latest.status = 401;
+    FakeXMLHttpRequest.latest.onload?.();
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("triggers the global unauthorized handler when a 401 matches the current session epoch", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("XMLHttpRequest", FakeXMLHttpRequest);
+
+    advanceSessionEpoch();
+    const pending = uploadAvatar(new Blob(["img"]), new AbortController().signal, () => undefined);
+    if (!FakeXMLHttpRequest.latest) throw new Error("XMLHttpRequest was not constructed");
+    FakeXMLHttpRequest.latest.status = 401;
+    FakeXMLHttpRequest.latest.onload?.();
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -433,6 +613,202 @@ describe("listMessages", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/api/rooms/r1/messages?limit=50&before=a%2Bb%2Fc%3D"),
       expect.anything(),
+    );
+  });
+});
+
+describe("push API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("gets push config", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ enabled: true, public_key: "vapid-key" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getPushConfig()).resolves.toEqual({ enabled: true, public_key: "vapid-key" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/push/config"),
+      expect.objectContaining({ credentials: "include", signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it("saves push subscription as JSON and handles 204", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      savePushSubscription({ endpoint: "https://push.test/1", p256dh: "k1", auth: "a1" }),
+    ).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/push/subscriptions"),
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: "https://push.test/1", p256dh: "k1", auth: "a1" }),
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+
+  it("deletes push subscription with JSON body and handles 204", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+
+    await expect(
+      deletePushSubscription("https://push.test/1", controller.signal),
+    ).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/push/subscriptions"),
+      expect.objectContaining({
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: "https://push.test/1" }),
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+});
+
+describe("message reactions api", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("posts and deletes reactions with json content-type", async () => {
+    const summary = { emoji: "🔥", count: 1, user_ids: ["u1"] };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(summary), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ emoji: "🔥", count: 0, user_ids: [] }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(addReaction("r1", "m1", "🔥")).resolves.toEqual(summary);
+    await expect(removeReaction("r1", "m1", "🔥")).resolves.toEqual({
+      emoji: "🔥",
+      count: 0,
+      user_ids: [],
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("/api/rooms/r1/messages/m1/reactions"),
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emoji: "🔥" }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("/api/rooms/r1/messages/m1/reactions"),
+      expect.objectContaining({
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emoji: "🔥" }),
+      }),
+    );
+  });
+});
+
+describe("dm API", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens or creates a DM conversation via POST /api/dms", async () => {
+    const conv = {
+      id: "dm-1",
+      peer: { user_id: "u2", username: "carol", display_name: "Carol", avatar_url: "" },
+      last_message: null,
+      last_message_at: null,
+      created_at: "2026-12-01T12:00:00Z",
+    };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(conv), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(createOrGetDM("u2")).resolves.toEqual(conv);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/dms"),
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ peer_user_id: "u2" }),
+      }),
+    );
+  });
+
+  it("lists DM conversations and paginated messages", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: "m1" }]), {
+          status: 200,
+          headers: { "X-Next-Before": "cur==" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listDMs()).resolves.toEqual([]);
+    await expect(listDMMessages("dm-1", 50, "a+b")).resolves.toEqual({
+      messages: [{ id: "m1" }],
+      nextBefore: "cur==",
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      expect.stringContaining("/api/dms/dm-1/messages?limit=50&before=a%2Bb"),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it("updates and deletes a DM message", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: "m1",
+            conversation_id: "dm-1",
+            content: "novo",
+            updated_at: "2026-12-01T12:01:00Z",
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: "m1",
+            conversation_id: "dm-1",
+            user_id: "u1",
+            content: "novo",
+            created_at: "2026-12-01T12:00:00Z",
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await updateDMMessage("dm-1", "m1", "novo");
+    await deleteDMMessage("dm-1", "m1");
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("/api/dms/dm-1/messages/m1"),
+      expect.objectContaining({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: "novo" }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("/api/dms/dm-1/messages/m1"),
+      expect.objectContaining({ method: "DELETE" }),
     );
   });
 });

@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="38 32 178 178" role="img"><title>Papo em versão de ícone pequeno</title><path d="M121 90C117 74 110 66 114 54C117 46 126 44 131 49" fill="none" stroke="#ef9716" stroke-width="17" stroke-linecap="round"/><path d="M122 84C158 84 182 106 182 140C182 157 177 168 168 177C173 186 180 193 189 199C192 201 191 205 187 205C172 205 158 199 148 191C140 193 131 194 122 194C88 194 62 172 62 139C62 106 88 84 122 84Z" fill="#ef9716"/><ellipse cx="106" cy="136" rx="10.5" ry="14" fill="#1c140c"/><ellipse cx="144" cy="136" rx="10.5" ry="14" fill="#1c140c"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 30 140 172" role="img" aria-label="Fantasminha · Glifo"><title>Fantasminha · Glifo</title><defs>
+          <linearGradient id="glifo-shell" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f4f8fc"/>
+            <stop offset="68%" stop-color="#e3eaf2"/>
+            <stop offset="100%" stop-color="#cfdae6"/>
+          </linearGradient>
+          <linearGradient id="glifo-crest" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#8ad6f7"/>
+            <stop offset="100%" stop-color="#4fa8d8"/>
+          </linearGradient>
+        </defs>
+        <rect x="76" y="38" width="88" height="22" rx="11" fill="url(#glifo-crest)"/>
+        <path d="M62 126 C62 84 86 67 120 67 C154 67 178 84 178 126 V176 C178 189 167 194 158 186 L146 175 C140 169 132 169 126 175 L120 181 L114 175 C108 169 100 169 94 175 L82 186 C73 194 62 189 62 176 Z" fill="url(#glifo-shell)"/>
+        <rect x="86" y="110" width="19" height="29" rx="9.5" fill="#0a0d11"/>
+        <rect x="135" y="110" width="19" height="29" rx="9.5" fill="#0a0d11"/></svg>

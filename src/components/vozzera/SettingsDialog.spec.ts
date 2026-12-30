@@ -15,6 +15,9 @@ vi.mock("./MicSettings", () => ({
   MicSettings: () => createElement("div", { "data-testid": "mic-settings" }),
 }));
 vi.mock("./AppSettings", () => ({ AppSettings: () => null }));
+vi.mock("./AppearanceSettings", () => ({
+  AppearanceSettings: () => createElement("div", { "data-testid": "appearance-settings" }),
+}));
 vi.mock("./ChangelogSettings", () => ({ ChangelogSettings: () => null }));
 vi.mock("./EmailChangeForm", () => ({ EmailChangeForm: () => null }));
 
@@ -137,6 +140,15 @@ describe("SettingsDialog sections", () => {
     expect(screen.getByRole("dialog", { name: "Conta" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Conta" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByTestId("profile-settings")).toBeNull();
+  });
+
+  it("renders the appearance section with the theme picker", () => {
+    render(createElement(SettingsDialog, makeProps()));
+
+    fireEvent.click(screen.getByRole("button", { name: "Aparência" }));
+
+    expect(screen.getByRole("dialog", { name: "Aparência" })).toBeTruthy();
+    expect(screen.getByTestId("appearance-settings")).toBeTruthy();
   });
 
   it("returns to the profile when opened again", () => {

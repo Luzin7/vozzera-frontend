@@ -7,6 +7,7 @@ import type { RenderResult } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Route } from "@/routes/index";
+import { useDMAction } from "@/lib/vozzera/use-dm-action";
 import type { OnlineUsers } from "@/lib/vozzera/chat";
 import type { LiveProfiles, ProfileChanges } from "@/lib/vozzera/live-profiles";
 import type { CallParticipant } from "@/lib/vozzera/call-participants";
@@ -64,9 +65,11 @@ const { chat, voice, voiceRoom, widthListeners, callView } = vi.hoisted(() => {
       authed: true,
       sessionUnavailable: false,
       rooms: [textRoom, voiceRoom],
+      dms: [],
       canManageRooms: false,
       canModerateMessages: false,
       activeRoom: textRoom as Room | null,
+      activeDmId: null as string | null,
       messages: { [textRoom.id]: [textMessage], [voiceRoom.id]: [voiceMessage] },
       banner: null,
       loadingHistory: false,
@@ -90,8 +93,15 @@ const { chat, voice, voiceRoom, widthListeners, callView } = vi.hoisted(() => {
       notificationsEnabled: true,
       soundEnabled: true,
       openRoom: vi.fn(),
+      setVoiceChatVisible: vi.fn(),
+      openDM: vi.fn(),
+      clearActiveDM: vi.fn(),
+      openOrCreateDM: vi.fn(),
+      toggleReaction: vi.fn(),
       sendMessage: vi.fn(),
+      sendDMMessage: vi.fn(),
       setTyping: vi.fn(),
+      updateDMMessage: vi.fn(),
       showBanner: vi.fn(),
       dismissBanner: vi.fn(),
     },
@@ -158,7 +168,16 @@ vi.mock("@/components/vozzera/RoomSidebar", () => ({
       createElement("button", { onClick: onOpenSettings }, "Abrir configurações"),
     ),
 }));
-vi.mock("@/components/vozzera/MemberList", () => ({ MemberList: () => null }));
+vi.mock("@/components/vozzera/MemberList", () => ({
+  MemberList: () => {
+    const dmAction = useDMAction();
+    return createElement(
+      "button",
+      { onClick: () => dmAction?.onOpenDM("user-2") },
+      "Abrir DM teste",
+    );
+  },
+}));
 vi.mock("@/components/vozzera/ProfileCardTrigger", () => ({
   ProfileCardTrigger: ({ children }: { children: ReactNode }) => children,
 }));
@@ -562,5 +581,107 @@ describe("call chat mascot", () => {
     renderCallAt(1024);
     const props = await callViewProps();
     expect(props.chatOpen).toBe(false);
+  });
+});
+
+describe("room deep link and service worker OPEN_ROOM", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("syncs the active room into the ?room= search parameter", () => {
+    window.history.replaceState(null, "", "/");
+    renderRouteAt(1024);
+
+    expect(window.location.search).toBe("?room=text-1");
+  });
+
+  it("switches to the requested room without auto-joining voice when the service worker posts OPEN_ROOM", () => {
+    const previousActiveVoiceRoomId = voice.activeRoomId;
+    voice.activeRoomId = null;
+    const listeners = new Set<(event: MessageEvent) => void>();
+    const serviceWorker = {
+      addEventListener: (type: string, handler: (event: MessageEvent) => void) => {
+        if (type === "message") listeners.add(handler);
+      },
+      removeEventListener: (type: string, handler: (event: MessageEvent) => void) => {
+        if (type === "message") listeners.delete(handler);
+      },
+    };
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: serviceWorker,
+    });
+
+    try {
+      renderRouteAt(1024);
+      act(() => {
+        listeners.forEach((listener) =>
+          listener(new MessageEvent("message", { data: { type: "OPEN_ROOM", roomId: "text-1" } })),
+        );
+      });
+      expect(chat.openRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "text-1" }));
+
+      act(() => {
+        listeners.forEach((listener) =>
+          listener(new MessageEvent("message", { data: { type: "OPEN_ROOM", roomId: "voice-1" } })),
+        );
+      });
+      expect(chat.openRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "voice-1" }));
+      expect(voice.connect).not.toHaveBeenCalled();
+    } finally {
+      voice.activeRoomId = previousActiveVoiceRoomId;
+    }
+  });
+
+  it("reveals a voice room chat without auto-joining when loaded with ?room=<voiceId>", () => {
+    const previousActiveVoiceRoomId = voice.activeRoomId;
+    voice.activeRoomId = null;
+    window.history.replaceState(null, "", "/?room=voice-1");
+
+    try {
+      renderRouteAt(1024);
+      expect(chat.openRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "voice-1" }));
+      expect(voice.connect).not.toHaveBeenCalled();
+    } finally {
+      voice.activeRoomId = previousActiveVoiceRoomId;
+    }
+  });
+});
+
+describe("call header unread badge", () => {
+  afterEach(() => {
+    chat.unread = {};
+  });
+
+  it("highlights the header chat button and shows the unread count", () => {
+    chat.unread = { "voice-1": 4 };
+    renderCallAt(1024);
+    const button = screen.getByRole("button", { name: "Abrir chat da chamada (4 não lidas)" });
+    expect(button.className).toContain("text-primary");
+    expect(within(button).getByText("4")).toBeTruthy();
+  });
+});
+
+describe("direct message navigation guards", () => {
+  it("keeps the current view and reply intact when openOrCreateDM fails", async () => {
+    chat.openOrCreateDM.mockResolvedValueOnce(null);
+    renderRouteAt(1024);
+    fireEvent.click(screen.getByRole("button", { name: "Responder mensagem" }));
+    expect(screen.getByText("Respondendo a @bia")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Abrir DM teste" }));
+      await Promise.resolve();
+    });
+
+    expect(chat.openOrCreateDM).toHaveBeenCalledWith("user-2");
+    expect(screen.getByText("Respondendo a @bia")).toBeTruthy();
+  });
+
+  it("clears the active DM when selecting a voice room", () => {
+    renderRouteAt(1024);
+    fireEvent.click(screen.getByRole("button", { name: "Entrar na sala de voz" }));
+    expect(chat.clearActiveDM).toHaveBeenCalledTimes(1);
   });
 });

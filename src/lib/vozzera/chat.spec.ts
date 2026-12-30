@@ -450,6 +450,16 @@ describe("parseFrame", () => {
       created_at: wsTimestamp,
     };
     const messageRef = { content_id: wsMessageId, room_id: wsRoomId, user_id: wsUserId };
+    const dmTopic = `user:${wsUserId}`;
+    const dmMessageRef = { content_id: wsMessageId, conversation_id: wsRoomId, user_id: wsUserId };
+    const dmReaction = {
+      conversation_id: wsRoomId,
+      message_id: wsMessageId,
+      emoji: "👍",
+      ...user,
+      count: 1,
+    };
+    const dmTyping = { conversation_id: wsRoomId, ...user };
     const samples: Record<string, { topic: string; data: unknown }> = {
       "room.created": { topic: room, data: roomData },
       "room.updated": { topic: room, data: roomData },
@@ -468,8 +478,49 @@ describe("parseFrame", () => {
       },
       "message.updated": { topic: room, data: { ...messageRef, content: "oi" } },
       "message.deleted": { topic: room, data: { ...messageRef, is_mod: false } },
+      reaction_added: {
+        topic: room,
+        data: {
+          message_id: wsMessageId,
+          emoji: "🔥",
+          user_id: wsUserId,
+          username: "luan",
+          count: 1,
+        },
+      },
+      reaction_removed: {
+        topic: room,
+        data: {
+          message_id: wsMessageId,
+          emoji: "🔥",
+          user_id: wsUserId,
+          username: "luan",
+          count: 0,
+        },
+      },
       "typing.start": { topic: room, data: user },
       "typing.stop": { topic: room, data: user },
+      "dm.message.created": {
+        topic: dmTopic,
+        data: {
+          id: wsMessageId,
+          conversation_id: wsRoomId,
+          ...user,
+          display_name: "Luan",
+          avatar_url: "",
+          content: "oi",
+          created_at: wsTimestamp,
+          reply_to: null,
+          reactions: [],
+          attachments: [],
+        },
+      },
+      "dm.message.updated": { topic: dmTopic, data: { ...dmMessageRef, content: "oi" } },
+      "dm.message.deleted": { topic: dmTopic, data: dmMessageRef },
+      "dm.reaction_added": { topic: dmTopic, data: dmReaction },
+      "dm.reaction_removed": { topic: dmTopic, data: dmReaction },
+      "dm.typing.start": { topic: dmTopic, data: dmTyping },
+      "dm.typing.stop": { topic: dmTopic, data: dmTyping },
       "voice.presence.joined": { topic: room, data: [] },
       "voice.presence.left": { topic: room, data: [] },
       "voice.presence.snapshot": { topic: room, data: [] },

@@ -4,6 +4,8 @@ import { fromEvent, type InboundEventType, type OutboundEvent } from "@/lib/vozz
 import {
   KNOWN_OUTBOUND_TYPES,
   awayFrame,
+  dmMessageFrame,
+  dmTypingFrame,
   inboundFrame,
   outboundFrameSchema,
   voiceLeaveFrame,
@@ -191,5 +193,210 @@ describe("user.profile.updated frame", () => {
       avatarURL: "/api/avatars/carol?v=2",
       statusText: "desenhando",
     });
+  });
+});
+
+describe("reaction frames", () => {
+  const roomId = "00000000-0000-4000-8000-000000000001";
+  const messageId = "00000000-0000-4000-8000-000000000002";
+  const userId = "00000000-0000-4000-8000-000000000003";
+  const serverTs = "2026-11-05T12:00:00.000Z";
+
+  const makeFrame = (type: "reaction_added" | "reaction_removed", count: number) => ({
+    v: 1,
+    type,
+    topic: `room:${roomId}`,
+    ts: serverTs,
+    data: {
+      message_id: messageId,
+      emoji: "🔥",
+      user_id: userId,
+      username: "luan",
+      count,
+    },
+  });
+
+  it("parses reaction_added and reaction_removed", () => {
+    expect(outboundFrameSchema.parse(makeFrame("reaction_added", 2))).toEqual({
+      type: "reaction",
+      action: "added",
+      room_id: roomId,
+      message_id: messageId,
+      emoji: "🔥",
+      user_id: userId,
+      username: "luan",
+      count: 2,
+    });
+    expect(outboundFrameSchema.parse(makeFrame("reaction_removed", 1))).toEqual({
+      type: "reaction",
+      action: "removed",
+      room_id: roomId,
+      message_id: messageId,
+      emoji: "🔥",
+      user_id: userId,
+      username: "luan",
+      count: 1,
+    });
+    expect(KNOWN_OUTBOUND_TYPES.has("reaction_added")).toBe(true);
+    expect(KNOWN_OUTBOUND_TYPES.has("reaction_removed")).toBe(true);
+  });
+
+  it("parses reactions inside message.created and defaults to empty array", () => {
+    const base = {
+      v: 1,
+      type: "message.created",
+      topic: `room:${roomId}`,
+      ts: serverTs,
+      data: {
+        id: messageId,
+        room_id: roomId,
+        user_id: userId,
+        username: "luan",
+        content: "oi",
+        created_at: serverTs,
+      },
+    };
+    expect(outboundFrameSchema.parse(base)).toMatchObject({ reactions: [] });
+    expect(
+      outboundFrameSchema.parse({
+        ...base,
+        data: {
+          ...base.data,
+          reactions: [{ emoji: "👍", count: 1, user_ids: [userId] }],
+        },
+      }),
+    ).toMatchObject({
+      reactions: [{ emoji: "👍", count: 1, user_ids: [userId] }],
+    });
+  });
+});
+
+describe("dm websocket frames", () => {
+  const dmId = "00000000-0000-4000-8000-000000000101";
+  const userId = "00000000-0000-4000-8000-000000000003";
+  const msgId = "00000000-0000-4000-8000-000000000002";
+  const serverTs = "2026-12-01T12:00:00.000Z";
+  const topic = `user:${userId}`;
+
+  it("builds outbound dm.message and dm.typing frames", () => {
+    expect(dmMessageFrame(dmId, "oi", msgId, [userId])).toMatchObject({
+      v: 1,
+      type: "dm.message",
+      topic: `dm:${dmId}`,
+      data: {
+        conversation_id: dmId,
+        content: "oi",
+        reply_to_message_id: msgId,
+        attachment_ids: [userId],
+      },
+    });
+    expect(dmTypingFrame(dmId, "start")).toMatchObject({
+      v: 1,
+      type: "dm.typing.start",
+      data: { conversation_id: dmId },
+    });
+    expect(dmTypingFrame(dmId, "stop")).toMatchObject({
+      v: 1,
+      type: "dm.typing.stop",
+      data: { conversation_id: dmId },
+    });
+  });
+
+  it("parses all inbound dm.* event types", () => {
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.message.created",
+        topic,
+        ts: serverTs,
+        data: {
+          id: msgId,
+          conversation_id: dmId,
+          user_id: userId,
+          username: "carol",
+          display_name: "Carol",
+          avatar_url: "",
+          content: "oi",
+          created_at: serverTs,
+          reply_to: null,
+          reactions: [],
+          attachments: [],
+        },
+      }),
+    ).toMatchObject({ type: "dm.message.created", conversation_id: dmId, id: msgId });
+
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.message.updated",
+        topic,
+        ts: serverTs,
+        data: { content_id: msgId, conversation_id: dmId, user_id: userId, content: "editado" },
+      }),
+    ).toMatchObject({ type: "dm.message.updated", id: msgId, content: "editado" });
+
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.message.deleted",
+        topic,
+        ts: serverTs,
+        data: { content_id: msgId, conversation_id: dmId, user_id: userId },
+      }),
+    ).toMatchObject({ type: "dm.message.deleted", id: msgId });
+
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.reaction_added",
+        topic,
+        ts: serverTs,
+        data: {
+          conversation_id: dmId,
+          message_id: msgId,
+          emoji: "👍",
+          user_id: userId,
+          username: "carol",
+          count: 1,
+        },
+      }),
+    ).toMatchObject({ type: "dm.reaction_added", message_id: msgId, count: 1 });
+
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.reaction_removed",
+        topic,
+        ts: serverTs,
+        data: {
+          conversation_id: dmId,
+          message_id: msgId,
+          emoji: "👍",
+          user_id: userId,
+          username: "carol",
+          count: 0,
+        },
+      }),
+    ).toMatchObject({ type: "dm.reaction_removed", message_id: msgId, count: 0 });
+
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.typing.start",
+        topic,
+        ts: serverTs,
+        data: { conversation_id: dmId, user_id: userId, username: "carol" },
+      }),
+    ).toMatchObject({ type: "dm.typing", action: "start", conversation_id: dmId });
+
+    expect(
+      outboundFrameSchema.parse({
+        v: 1,
+        type: "dm.typing.stop",
+        topic,
+        ts: serverTs,
+        data: { conversation_id: dmId, user_id: userId, username: "carol" },
+      }),
+    ).toMatchObject({ type: "dm.typing", action: "stop", conversation_id: dmId });
   });
 });

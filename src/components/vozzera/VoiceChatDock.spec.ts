@@ -75,18 +75,18 @@ describe("VoiceChatDock header", () => {
 });
 
 describe("VoiceChatDock empty chat", () => {
-  it("shows the neutral mascot over the empty call chat", () => {
+  it("shows the waving mascot over the empty call chat", () => {
     const { container } = renderDock(makeProps({ messages: [] }));
-    const mascots = container.querySelectorAll("svg[data-papo]");
+    const mascots = container.querySelectorAll("img[data-fantasma]");
     expect(screen.getByText("Silêncio absoluto em #Voz")).toBeTruthy();
     expect(mascots).toHaveLength(1);
-    expect(mascots[0]?.getAttribute("data-papo")).toBe("neutral");
+    expect(mascots[0]?.getAttribute("data-fantasma")).toBe("oi");
     expect(mascots[0]?.getAttribute("width")).toBe("48");
   });
 
   it("keeps the mascot out of a call chat with messages", () => {
     const { container } = renderDock(makeProps());
-    expect(container.querySelectorAll("svg[data-papo]")).toHaveLength(0);
+    expect(container.querySelectorAll("img[data-fantasma]")).toHaveLength(0);
   });
 });
 

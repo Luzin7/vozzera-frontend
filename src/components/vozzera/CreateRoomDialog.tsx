@@ -86,7 +86,7 @@ export function CreateRoomDialog({ open, onOpenChange, existingRooms, onCreate }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-dialog [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
         <DialogHeader>
           <DialogTitle>Nova sala</DialogTitle>
           <DialogDescription>Canais de voz também ganham um chat próprio.</DialogDescription>
@@ -123,7 +123,7 @@ export function CreateRoomDialog({ open, onOpenChange, existingRooms, onCreate }
             </p>
           </div>
 
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-input p-3">
+          <div className="flex items-start justify-between gap-3 rounded-nested border border-input p-3">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="room-staff-only">Só para moderação</Label>
               <p className="text-xs text-muted-foreground">

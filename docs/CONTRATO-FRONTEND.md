@@ -222,7 +222,6 @@ O frontend solicita áudio estéreo ao LiveKit sem processamento de voz. A publi
 
 - `reactions` é sempre um array, nunca `null`; sem reações, `[]`.
 - A ordem dos emojis é a da primeira reação de cada um (`created_at`), não a ordem de chegada na resposta.
-- Nenhuma UI consome `reactions` ainda.
 
 ### `POST /api/rooms/{room_id}/messages/{message_id}/reactions`
 
@@ -249,7 +248,6 @@ O frontend solicita áudio estéreo ao LiveKit sem processamento de voz. A publi
 
 - Remove a reação do usuário autenticado. Idempotente: remover uma reação inexistente devolve `200` com o estado atual (`count` pode ser `0` e `user_ids` `[]`).
 - `400` para emoji vazio ou com mais de 10 runes; `404` se a mensagem não existe na sala.
-- Nenhuma UI consome estas rotas ainda.
 
 ### `GET /api/presence`
 
@@ -281,6 +279,46 @@ Requer sessão e remove um anexo próprio ainda não vinculado. Responde `204`; 
 Requer sessão e acesso à sala da mensagem. Responde `{ url, url_expires_at }`; anexo inexistente ou sem acesso responde `404`. URLs de leitura expiram e devem ser renovadas quando deixarem de carregar.
 
 O histórico das mensagens inclui `attachments`, uma lista dos mesmos objetos de anexo.
+
+### Web Push
+
+#### `GET /api/push/config`
+
+Requer sessão. Responde `{ "enabled": boolean, "public_key": "string" }`. Quando `enabled` for `false`, o frontend não tenta criar assinatura push.
+
+#### `POST /api/push/subscriptions`
+
+Requer sessão. Corpo JSON `{ "endpoint": "string", "p256dh": "string", "auth": "string" }`. Responde `204`.
+
+#### `DELETE /api/push/subscriptions`
+
+Requer sessão. Corpo JSON `{ "endpoint": "string" }`. Responde `204`. O frontend envia essa remoção antes de `POST /api/logout` para que o cookie de sessão ainda esteja válido.
+
+Payload de notificação push enviado ao Service Worker:
+
+```jsonc
+{
+  "title": "string",
+  "body": "string",
+  "room_id": "string",
+  "tag": "string", // "room:<room_id>" ou "voice:<room_id>"
+  "url": "string", // "/?room=<room_id>"
+  "kind": "chat" | "voice",
+}
+```
+
+### Mensagens diretas (DMs 1:1)
+
+- `POST /api/dms`: `{ "peer_user_id": "uuid" }` → `200` `DMConversation` (`{ id, peer, last_message, last_message_at, created_at }`).
+- `GET /api/dms`: → `200` `DMConversation[]`.
+- `GET /api/dms/{id}/messages?limit=50[&before=<cursor>]`: → `200` `HistoryMessage[]` (inclui `reactions` e `attachments`) + header opcional `X-Next-Before`.
+- `PATCH /api/dms/{id}/messages/{content_id}`: `{ "content": "string" }` → `200` `{ id, conversation_id, content, updated_at }`.
+- `DELETE /api/dms/{id}/messages/{content_id}`: → `200` `{ id, conversation_id, user_id, content, created_at }`.
+- `POST|DELETE /api/dms/{id}/messages/{content_id}/reactions`: `{ "emoji": "string" }` → `200` `{ emoji, count, user_ids }`.
+
+Eventos WebSocket de DM (entregues no tópico `user:<user_id>`):
+- Inbound (front → server): `dm.message` (`{ conversation_id, content, reply_to_message_id?, attachment_ids? }`), `dm.typing.start`, `dm.typing.stop` (`{ conversation_id }`).
+- Outbound (server → front): `dm.message.created`, `dm.message.updated`, `dm.message.deleted`, `dm.reaction_added`, `dm.reaction_removed`, `dm.typing.start`, `dm.typing.stop`.
 
 ## WebSocket
 
@@ -333,7 +371,13 @@ Eventos de mensagem:
 
 `message.created` também carrega `attachments` com ID, tipo, tamanho, URL e expiração; é uma lista vazia para mensagens sem imagens.
 
-`message.created` carrega `reactions` como um campo novo e aditivo: é sempre um array (nunca `null`), ordenado pelo `created_at` da primeira reação de cada emoji, e um cliente antigo que o ignore continua funcionando. Nenhuma UI consome `reactions` ainda.
+`message.created` carrega `reactions` como um campo novo e aditivo: é sempre um array (nunca `null`), ordenado pelo `created_at` da primeira reação de cada emoji, e um cliente antigo que o ignore continua funcionando.
+
+Eventos de reação:
+
+```jsonc
+{ "v": 1, "type": "reaction_added" | "reaction_removed", "topic": "room:<uuid>", "ts": "string", "data": { "message_id": "uuid", "emoji": "string", "user_id": "uuid", "username": "string", "count": 2 } }
+```
 
 Eventos de sala:
 

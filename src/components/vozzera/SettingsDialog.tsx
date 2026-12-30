@@ -1,6 +1,6 @@
 import { CameraPrivacyNotice } from "@/components/vozzera/CameraPrivacyNotice";
 import { Label } from "@/components/ui/label";
-import { AppWindow, ContactRound, LogOut, Mic2, Sparkles, User, X } from "lucide-react";
+import { AppWindow, ContactRound, LogOut, Mic2, Palette, Sparkles, User, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,12 @@ import { appSettingsAvailable } from "@/lib/vozzera/pwa";
 import type { InstallOption } from "@/lib/vozzera/pwa";
 import type { MicDevice } from "@/lib/vozzera/voice";
 import { AppSettings } from "./AppSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { ChangelogSettings } from "./ChangelogSettings";
 import { EmailChangeForm } from "./EmailChangeForm";
 import { MicSettings } from "./MicSettings";
 
-export type Section = "microphone" | "app" | "whats-new" | "account" | "profile";
+export type Section = "microphone" | "app" | "appearance" | "whats-new" | "account" | "profile";
 
 type Props = {
   cameraOn?: boolean;
@@ -90,6 +91,13 @@ const sections: SectionEntry[] = [
     icon: Mic2,
     title: "Microfone e voz",
     description: "Ajustes de microfone e áudio da chamada",
+  },
+  {
+    id: "appearance",
+    label: "Aparência",
+    icon: Palette,
+    title: "Aparência",
+    description: "Escolha o tema da interface",
   },
   {
     id: "app",
@@ -163,20 +171,20 @@ export function SettingsDialog({
         onEscapeKeyDown={(event) => {
           if (capturingPushToTalkKeyRef.current) event.preventDefault();
         }}
-        className="flex h-[min(660px,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg p-0 sm:flex-row [&>button]:hidden"
+        className="flex h-[min(660px,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-dialog bg-panel p-0 shadow-float sm:flex-row [&>button]:hidden"
       >
-        <div className="shrink-0 border-b border-border bg-muted/30 pr-12 sm:w-44 sm:border-b-0 sm:border-r sm:pr-0">
-          <nav className="flex gap-0.5 overflow-x-auto p-2 sm:flex-col sm:overflow-x-visible">
+        <div className="shrink-0 bg-console pr-12 sm:w-44 sm:pr-0">
+          <nav className="flex gap-1 overflow-x-auto p-2 sm:flex-col sm:overflow-x-visible">
             {visibleSections.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 aria-current={section === id ? "page" : undefined}
                 onClick={() => setSelectedSection(id)}
-                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-md px-1.5 py-1.5 text-sm transition-colors sm:px-2 ${
+                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-nested px-2 py-1.5 text-sm transition-colors ${
                   section === id
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "bg-raised font-medium text-brand shadow-sheen"
+                    : "text-ink2 hover:bg-hover hover:text-ink1"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -215,7 +223,7 @@ export function SettingsDialog({
                 onPushToTalkKeyChange={onPushToTalkKeyChange}
                 onPushToTalkCaptureChange={setCapturingPushToTalkKey}
               />
-              <div className="mt-5 flex items-center justify-between gap-2 border-t border-border pt-5">
+              <div className="mt-5 flex items-center justify-between gap-2 rounded-nested bg-console/60 p-4">
                 <div>
                   <Label htmlFor="sound-toggle">Som ao receber mensagem com a aba escondida</Label>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -224,6 +232,11 @@ export function SettingsDialog({
                 </div>
                 <Switch id="sound-toggle" checked={soundEnabled} onCheckedChange={onToggleSound} />
               </div>
+            </div>
+          )}
+          {section === "appearance" && (
+            <div className={SECTION_BODY}>
+              <AppearanceSettings />
             </div>
           )}
           {section === "app" && (

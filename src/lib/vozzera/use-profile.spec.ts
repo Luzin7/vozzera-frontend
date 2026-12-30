@@ -178,18 +178,124 @@ describe("useProfile taken display name", () => {
 });
 
 describe("useProfile avatar", () => {
-  it("reports an avatar failure apart from the form and clears the saved state", async () => {
+  it("shows a local preview as soon as a photo is picked, without uploading", async () => {
+    let finishPrepare: (blob: Blob) => void = () => undefined;
+    vi.mocked(prepareAvatar).mockImplementation(
+      () =>
+        new Promise<Blob>((resolve) => {
+          finishPrepare = resolve;
+        }),
+    );
+    const { result } = await openProfile();
+    let pending = Promise.resolve();
+    act(() => {
+      pending = result.current.changeAvatar(photo);
+    });
+
+    expect(result.current.avatarPreview).toBe("blob:preview");
+    expect(uploadAvatar).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishPrepare(new Blob(["x"], { type: "image/png" }));
+      await pending;
+    });
+
+    expect(result.current.avatarPreview).toBe("blob:preview");
+    expect(uploadAvatar).not.toHaveBeenCalled();
+  });
+
+  it("uploads the picked photo and saves the profile on save", async () => {
+    vi.mocked(uploadAvatar).mockResolvedValue({ avatar_url: "/api/avatars/new" });
+    const { result } = await openProfileWithPreview();
+
+    await act(() => result.current.save());
+
+    expect(uploadAvatar).toHaveBeenCalledTimes(1);
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(uploadAvatar).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(updateProfile).mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(result.current.avatarURL).toBe("http://localhost:8080/api/avatars/new");
+    expect(result.current.avatarPreview).toBe("");
+    expect(result.current.saved).toBe(true);
+  });
+
+  it("waits for the photo to be prepared before uploading it on save", async () => {
+    let finishPrepare: (blob: Blob) => void = () => undefined;
+    vi.mocked(prepareAvatar).mockImplementation(
+      () =>
+        new Promise<Blob>((resolve) => {
+          finishPrepare = resolve;
+        }),
+    );
+    vi.mocked(uploadAvatar).mockResolvedValue({ avatar_url: "/api/avatars/new" });
+    const { result } = await openProfile();
+    let picking = Promise.resolve();
+    act(() => {
+      picking = result.current.changeAvatar(photo);
+    });
+
+    await act(async () => {
+      const saving = result.current.save();
+      finishPrepare(new Blob(["x"], { type: "image/png" }));
+      await saving;
+    });
+    await act(() => picking);
+
+    expect(uploadAvatar).toHaveBeenCalledTimes(1);
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(result.current.avatarPreview).toBe("");
+  });
+
+  it("ignores a second save while the first is still running", async () => {
+    let finishUpload: (value: { avatar_url: string }) => void = () => undefined;
+    vi.mocked(uploadAvatar).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishUpload = resolve;
+        }),
+    );
+    const { result } = await openProfileWithPreview();
+
+    let first = Promise.resolve();
+    act(() => {
+      first = result.current.save();
+      void result.current.save();
+    });
+    await act(async () => {
+      finishUpload({ avatar_url: "/api/avatars/new" });
+      await first;
+    });
+
+    expect(uploadAvatar).toHaveBeenCalledTimes(1);
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the preview and reports an upload failure apart from the form error", async () => {
     vi.mocked(uploadAvatar).mockRejectedValue(new ApiError(500, "falhou"));
     const { result } = await openProfileWithPreview();
-    await act(() => result.current.save());
-    expect(result.current.saved).toBe(true);
 
-    await act(() => result.current.saveAvatar());
+    await act(() => result.current.save());
 
     expect(result.current.avatarError).toBe("Não foi possível alterar a foto. Tente de novo.");
     expect(result.current.error).toBe("");
     expect(result.current.saved).toBe(false);
     expect(result.current.avatarPreview).toBe("blob:preview");
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("keeps the uploaded photo when the profile save fails afterwards", async () => {
+    vi.mocked(uploadAvatar).mockResolvedValue({ avatar_url: "/api/avatars/new" });
+    const { result } = await openProfileWithPreview();
+    act(() => result.current.change("display_name", "ana"));
+    vi.mocked(updateProfile).mockRejectedValueOnce(makeNameTakenError());
+
+    await act(() => result.current.save());
+
+    expect(result.current.avatarURL).toBe("http://localhost:8080/api/avatars/new");
+    expect(result.current.avatarPreview).toBe("");
+    expect(result.current.displayNameError).toBe(NAME_TAKEN_MESSAGE);
+    expect(result.current.saved).toBe(false);
   });
 
   it("drops the saved confirmation when a photo is picked", async () => {
@@ -220,35 +326,10 @@ describe("useProfile avatar", () => {
     expect(result.current.avatarPhase).toBe("idle");
   });
 
-  it("reports the upload progress it receives while uploading", async () => {
-    let finish: (value: { avatar_url: string }) => void = () => undefined;
-    vi.mocked(uploadAvatar).mockImplementation((_blob, _signal, onProgress) => {
-      onProgress(0);
-      return new Promise((resolve) => {
-        finish = resolve;
-      });
-    });
-    const { result } = await openProfileWithPreview();
-
-    act(() => void result.current.saveAvatar());
-    await waitFor(() => expect(result.current.avatarPhase).toBe("uploading"));
-    expect(result.current.avatarProgress).toBe(0);
-    expect(result.current.avatarCancelable).toBe(true);
-
-    const onProgress = vi.mocked(uploadAvatar).mock.calls[0]?.[2];
-    act(() => onProgress?.(42));
-    expect(result.current.avatarProgress).toBe(42);
-
-    await act(async () => finish({ avatar_url: "/api/avatars/new" }));
-    expect(result.current.avatarPhase).toBe("idle");
-    expect(result.current.avatarURL).toBe("http://localhost:8080/api/avatars/new");
-    expect(result.current.avatarPreview).toBe("");
-  });
-
-  it("drops the avatar error when the preview is discarded", async () => {
+  it("discards the preview and the avatar error", async () => {
     vi.mocked(uploadAvatar).mockRejectedValue(new ApiError(0, "falhou"));
     const { result } = await openProfileWithPreview();
-    await act(() => result.current.saveAvatar());
+    await act(() => result.current.save());
     expect(result.current.avatarError).not.toBe("");
 
     act(() => result.current.cancelAvatar());
@@ -303,9 +384,8 @@ describe("useProfile saved changes", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(() => result.current.changeAvatar(photo));
 
-    await act(() => result.current.saveAvatar());
+    await act(() => result.current.save());
 
-    expect(onSaved).toHaveBeenCalledTimes(1);
     expect(onSaved).toHaveBeenCalledWith({ avatarURL: "/api/avatars/user-1?v=2" });
   });
 

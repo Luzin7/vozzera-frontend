@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ChevronDown,
   Video,
   VideoOff,
@@ -29,7 +30,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { CameraDevice } from "@/lib/vozzera/camera";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CallControlButton } from "@/components/vozzera/CallControlButton";
-import { Papo } from "@/components/vozzera/Papo";
+import { FantasmaMascot } from "@/components/vozzera/FantasmaMascot";
 import { ParticipantStrip } from "@/components/vozzera/ParticipantStrip";
 import { SpeakingParticipantTile } from "@/components/vozzera/SpeakingParticipantTile";
 import { ScreenShareStage, LocalScreenPreview } from "@/components/vozzera/ScreenShareStage";
@@ -87,6 +88,7 @@ type Props = {
   mutedParticipants: Record<string, boolean>;
   deafenedParticipants: Record<string, boolean>;
   screenShareEnabled: boolean;
+  screenShareEchoWarning?: string | null | undefined;
   screenShareHealth: ScreenShareHealth;
   screenShares: ScreenShare[];
   liveShares: LiveShare[];
@@ -121,7 +123,7 @@ const SHARE_UNSUPPORTED_TEXT = "Compartilhar tela não é suportado neste dispos
 const SOLO_HINT_TEXT = "Quem entrar na chamada aparece aqui.";
 const LISTEN_ONLY_LABEL = "Entrar só ouvindo";
 const CONTROL_BAR_CLASS =
-  "flex shrink-0 items-center justify-center gap-1 border-border px-2 py-3 sm:gap-3 sm:px-4";
+  "mx-auto mb-2 mt-1 flex shrink-0 items-center justify-center gap-1.5 rounded-panel bg-glass-bar px-3 py-2.5 shadow-float backdrop-blur-xl sm:gap-2.5 sm:px-4";
 const DESKTOP_ONLY_CLASS = "hidden md:inline-flex";
 
 export function VoiceCallView({
@@ -148,6 +150,7 @@ export function VoiceCallView({
   mutedParticipants,
   deafenedParticipants,
   screenShareEnabled,
+  screenShareEchoWarning = null,
   screenShareHealth,
   screenShares,
   liveShares,
@@ -178,7 +181,6 @@ export function VoiceCallView({
   const isConnected = status === "connected";
   const isReconnecting = connectionState === "reconnecting";
   const showsStripReconnect = stageHidden && callIsReconnecting({ status, connectionState });
-  const barEdgeClass = stageHidden ? "border-b" : "border-t";
   const canShare = useCanShareScreen();
   const isMobile = useIsMobile();
   const [spotlight, setSpotlight] = useState<{
@@ -432,8 +434,8 @@ export function VoiceCallView({
                       </div>
                     )}
                   {mode === "tiles" && showsSoloHint && (
-                    <p className="flex items-center justify-center gap-2 text-[15px] text-muted-foreground">
-                      {!chatOpen && <Papo expression="listening" size={32} />}
+                    <p className="flex items-center justify-center gap-2 text-[15px] text-ink2">
+                      {!chatOpen && <FantasmaMascot variant="ouvindo" size={32} />}
                       {SOLO_HINT_TEXT}
                     </p>
                   )}
@@ -463,17 +465,18 @@ export function VoiceCallView({
         )}
 
         {cameraMessage && (
-          <output className="border-t border-border px-4 py-2 text-center text-xs text-muted-foreground">
+          <output className="mx-3 mt-1 rounded-nested bg-panel/90 px-4 py-2 text-center text-xs text-ink2">
             {cameraMessage}
           </output>
         )}
+        {screenShareEnabled && screenShareEchoWarning && (
+          <output className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-nested bg-brand-soft px-4 py-2 text-xs font-normal text-ink1">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+            <span>{screenShareEchoWarning}</span>
+          </output>
+        )}
         {showHealth && (
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-center gap-2 border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground",
-              barEdgeClass,
-            )}
-          >
+          <div className="mx-3 mt-1 flex shrink-0 items-center justify-center gap-2 rounded-nested bg-panel/90 px-4 py-2 text-xs text-ink2">
             <span>{healthMessage}</span>
             <Button size="sm" variant="secondary" onClick={() => onReduceLocalQuality?.()}>
               Mudar para Economia
@@ -482,7 +485,7 @@ export function VoiceCallView({
         )}
 
         {status === "away" && (
-          <div className={cn(CONTROL_BAR_CLASS, barEdgeClass, "gap-3")}>
+          <div className={cn(CONTROL_BAR_CLASS, "gap-3")}>
             <div role="status" className="min-w-0 text-center">
               <p className="text-sm font-medium text-foreground">{OWN_AWAY_TEXT}</p>
               {awayReason === "connection" && (
@@ -497,7 +500,7 @@ export function VoiceCallView({
         )}
 
         {status !== "away" && status !== "idle" && (
-          <div className={cn(CONTROL_BAR_CLASS, barEdgeClass)}>
+          <div className={CONTROL_BAR_CLASS}>
             <CallControlButton
               label={micLabel}
               tone={micEnabled ? "neutral" : "alert"}

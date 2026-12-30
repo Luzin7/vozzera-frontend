@@ -66,7 +66,7 @@ export function LiveShareTileControls({
 }>) {
   return (
     <div className="absolute right-3 top-3 flex items-center gap-2">
-      <span className="rounded-md bg-destructive px-2 py-1 text-xs font-semibold uppercase text-destructive-foreground">
+      <span className="rounded-full bg-destructive px-2 py-1 text-xs font-semibold uppercase text-destructive-foreground">
         Ao vivo
       </span>
       <WatchShareButton

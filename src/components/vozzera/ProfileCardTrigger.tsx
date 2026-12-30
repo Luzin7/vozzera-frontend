@@ -9,6 +9,7 @@ import { ProfileCard } from "@/components/vozzera/ProfileCard";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { API_BASE } from "@/lib/vozzera/api";
+import { useDMAction } from "@/lib/vozzera/use-dm-action";
 import { useUserProfile } from "@/lib/vozzera/use-user-profile";
 
 type Props = {
@@ -24,10 +25,10 @@ const TRIGGER_CLASS =
   "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const CARD_POPOVER_CLASS =
-  "max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto rounded-xl p-0";
+  "max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto rounded-panel p-0";
 
 const CARD_SHEET_CLASS =
-  "max-h-[85dvh] gap-0 overflow-y-auto rounded-t-xl bg-popover p-0 pb-[env(safe-area-inset-bottom)] text-popover-foreground [&>button]:hidden";
+  "max-h-[85dvh] gap-0 overflow-y-auto rounded-t-dialog bg-popover p-0 pb-[env(safe-area-inset-bottom)] text-popover-foreground [&>button]:hidden";
 
 type AnchoredProps = {
   userId: string;
@@ -39,7 +40,11 @@ type AnchoredProps = {
   focusReturnRef: RefObject<HTMLElement | null>;
 };
 
-type ContentProps = { userId: string; username: string };
+type ContentProps = {
+  userId: string;
+  username: string;
+  onClose?: (() => void) | undefined;
+};
 
 type SheetCardProps = ContentProps & {
   name: string;
@@ -79,8 +84,18 @@ function ProfileCardError({ onRetry }: Readonly<{ onRetry: () => void }>) {
   );
 }
 
-function ProfileCardLoader({ userId, username, onRetry }: Readonly<LoaderProps>) {
+function ProfileCardLoader({ userId, username, onRetry, onClose }: Readonly<LoaderProps>) {
   const { profile, error } = useUserProfile(userId, true);
+  const dmAction = useDMAction();
+  const canMessage = Boolean(
+    dmAction && dmAction.currentUserId && dmAction.currentUserId !== userId,
+  );
+  const sendMessage = dmAction
+    ? () => {
+        onClose?.();
+        dmAction.onOpenDM(userId);
+      }
+    : undefined;
   return (
     <ProfileCard
       username={profile?.username || username}
@@ -88,6 +103,8 @@ function ProfileCardLoader({ userId, username, onRetry }: Readonly<LoaderProps>)
       statusText={profile?.status_text ?? ""}
       bio={profile?.bio ?? ""}
       avatarSrc={profile?.avatar_url ? `${API_BASE}${profile.avatar_url}` : ""}
+      canMessage={canMessage}
+      onSendMessage={sendMessage}
     >
       {!profile && !error && <ProfileCardSkeleton />}
       {error && <ProfileCardError onRetry={onRetry} />}
@@ -95,7 +112,7 @@ function ProfileCardLoader({ userId, username, onRetry }: Readonly<LoaderProps>)
   );
 }
 
-function ProfileCardContent({ userId, username }: Readonly<ContentProps>) {
+function ProfileCardContent({ userId, username, onClose }: Readonly<ContentProps>) {
   const [attempt, setAttempt] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
   const retry = () => {
@@ -104,7 +121,13 @@ function ProfileCardContent({ userId, username }: Readonly<ContentProps>) {
   };
   return (
     <div ref={cardRef} tabIndex={-1} className="outline-none">
-      <ProfileCardLoader key={attempt} userId={userId} username={username} onRetry={retry} />
+      <ProfileCardLoader
+        key={attempt}
+        userId={userId}
+        username={username}
+        onRetry={retry}
+        onClose={onClose}
+      />
     </div>
   );
 }
@@ -113,6 +136,7 @@ function ProfileCardSheetContent({
   userId,
   username,
   name,
+  onClose,
   onCloseAutoFocus,
 }: Readonly<SheetCardProps>) {
   return (
@@ -124,7 +148,7 @@ function ProfileCardSheetContent({
     >
       <SheetTitle className="sr-only">Perfil de {name}</SheetTitle>
       <div className="relative">
-        <ProfileCardContent userId={userId} username={username} />
+        <ProfileCardContent userId={userId} username={username} onClose={onClose} />
         <SheetClose asChild>
           <Button
             type="button"
@@ -169,6 +193,7 @@ export function AnchoredProfileCard({
           userId={userId}
           username={username}
           name={displayName || username}
+          onClose={() => onOpenChange(false)}
           onCloseAutoFocus={returnFocus}
         />
       </Sheet>
@@ -186,7 +211,11 @@ export function AnchoredProfileCard({
         }}
         onCloseAutoFocus={returnFocusUnlessDismissedOutside}
       >
-        <ProfileCardContent userId={userId} username={username} />
+        <ProfileCardContent
+          userId={userId}
+          username={username}
+          onClose={() => onOpenChange(false)}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -224,7 +253,12 @@ export function ProfileCardTrigger({
     return (
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>{trigger}</SheetTrigger>
-        <ProfileCardSheetContent userId={userId} username={username} name={name} />
+        <ProfileCardSheetContent
+          userId={userId}
+          username={username}
+          name={name}
+          onClose={() => setOpen(false)}
+        />
       </Sheet>
     );
   return (
@@ -236,7 +270,7 @@ export function ProfileCardTrigger({
         collisionPadding={12}
         className={CARD_POPOVER_CLASS}
       >
-        <ProfileCardContent userId={userId} username={username} />
+        <ProfileCardContent userId={userId} username={username} onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );

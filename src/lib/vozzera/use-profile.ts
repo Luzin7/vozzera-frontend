@@ -8,7 +8,7 @@ import {
   updateProfile,
   uploadAvatar,
 } from "@/lib/vozzera/api";
-import { avatarErrorMessage, prepareAvatar } from "@/lib/vozzera/avatar-upload";
+import { avatarErrorMessage, avatarFileError, prepareAvatar } from "@/lib/vozzera/avatar-upload";
 import type { ProfileChanges } from "@/lib/vozzera/live-profiles";
 import {
   clampProfileField,
@@ -17,11 +17,13 @@ import {
   type ProfileFields,
 } from "@/lib/vozzera/profile";
 
-export type AvatarPhase = "idle" | "preparing" | "uploading" | "removing";
+export type AvatarPhase = "idle" | "removing";
 
 const emptyProfile: ProfileFields = { display_name: "", bio: "", status_text: "" };
 
 type SavedListener = (changes: ProfileChanges) => void;
+
+type PendingAvatar = { promise: Promise<Blob | null> };
 
 export function useProfile(open: boolean, onSaved?: SavedListener) {
   const [profile, setProfile] = useState<ProfileFields>(emptyProfile);
@@ -32,15 +34,16 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
   const [available, setAvailable] = useState(false);
   const [avatarPhase, setAvatarPhase] = useState<AvatarPhase>("idle");
   const [avatarPreview, setAvatarPreview] = useState("");
-  const [avatarProgress, setAvatarProgress] = useState(0);
   const [avatarError, setAvatarError] = useState("");
-  const preparedRef = useRef<Blob | null>(null);
-  const previewRef = useRef("");
   const [error, setError] = useState("");
   const [displayNameError, setDisplayNameError] = useState("");
   const [saved, setSaved] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const preparedRef = useRef<Blob | null>(null);
+  const previewRef = useRef("");
+  const pendingRef = useRef<PendingAvatar | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -48,7 +51,6 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
     setLoading(true);
     setAvailable(false);
     setAvatarPreview("");
-    setAvatarProgress(0);
     setAvatarError("");
     setError("");
     setDisplayNameError("");
@@ -74,9 +76,11 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
     return () => {
       active = false;
       controllerRef.current?.abort();
+      controllerRef.current = null;
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
       previewRef.current = "";
       preparedRef.current = null;
+      pendingRef.current = null;
     };
   }, [open, loadAttempt]);
 
@@ -104,17 +108,59 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
     if (field === "display_name") setDisplayNameError("");
   }, []);
 
+  const discardPreview = useCallback(() => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    pendingRef.current = null;
+    preparedRef.current = null;
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = "";
+    setAvatarPreview("");
+  }, []);
+
+  const persistAvatar = useCallback(
+    async (blob: Blob): Promise<boolean> => {
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      try {
+        const result = await uploadAvatar(blob, controller.signal, () => undefined);
+        if (controller.signal.aborted) return false;
+        setAvatarURL(result.avatar_url);
+        discardPreview();
+        onSaved?.({ avatarURL: result.avatar_url });
+        return true;
+      } catch (cause) {
+        if (controller.signal.aborted) return false;
+        failAvatar(avatarErrorMessage(cause));
+        return false;
+      } finally {
+        if (controllerRef.current === controller) controllerRef.current = null;
+      }
+    },
+    [discardPreview, failAvatar, onSaved],
+  );
+
   const save = useCallback(async () => {
+    if (savingRef.current) return;
     const invalid = profileError(profile);
     if (invalid) {
       failForm(invalid);
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError("");
     setDisplayNameError("");
+    setAvatarError("");
     setSaved(false);
     try {
+      const pending = pendingRef.current;
+      if (pending) {
+        const prepared = await pending.promise;
+        if (!prepared) return;
+      }
+      const blob = preparedRef.current;
+      if (blob && !(await persistAvatar(blob))) return;
       const result = await updateProfile(profile);
       setProfile({
         display_name: result.display_name,
@@ -134,71 +180,57 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
       }
       failForm("Não foi possível salvar o perfil. Tente de novo.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }, [profile, failDisplayName, failForm, onSaved]);
+  }, [profile, persistAvatar, failDisplayName, failForm, onSaved]);
 
   const cancelAvatar = useCallback(() => {
-    controllerRef.current?.abort();
-    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    previewRef.current = "";
-    preparedRef.current = null;
-    setAvatarPreview("");
-    setAvatarProgress(0);
+    discardPreview();
     setAvatarError("");
-  }, []);
+  }, [discardPreview]);
 
   const changeAvatar = useCallback(
     async (file: File) => {
-      cancelAvatar();
+      discardPreview();
+      setSaved(false);
+      setAvatarError("");
+      const invalid = avatarFileError(file);
+      if (invalid) {
+        failAvatar(invalid.message);
+        return;
+      }
       const controller = new AbortController();
       controllerRef.current = controller;
-      setAvatarPhase("preparing");
-      setSaved(false);
-      try {
-        const blob = await prepareAvatar(file);
-        if (controller.signal.aborted) return;
-        preparedRef.current = blob;
-        previewRef.current = URL.createObjectURL(blob);
-        setAvatarPreview(previewRef.current);
-      } catch (cause) {
-        if (!controller.signal.aborted) failAvatar(avatarErrorMessage(cause));
-      } finally {
-        if (controllerRef.current === controller) {
-          controllerRef.current = null;
-          setAvatarPhase("idle");
-        }
-      }
+      const localUrl = URL.createObjectURL(file);
+      previewRef.current = localUrl;
+      setAvatarPreview(localUrl);
+      const promise = prepareAvatar(file)
+        .then((blob) => {
+          if (controllerRef.current !== controller || controller.signal.aborted) return null;
+          preparedRef.current = blob;
+          return blob;
+        })
+        .catch((cause) => {
+          if (controllerRef.current !== controller || controller.signal.aborted) return null;
+          discardPreview();
+          failAvatar(avatarErrorMessage(cause));
+          return null;
+        })
+        .finally(() => {
+          if (controllerRef.current === controller) {
+            controllerRef.current = null;
+            pendingRef.current = null;
+          }
+        });
+      pendingRef.current = { promise };
+      await promise;
     },
-    [cancelAvatar, failAvatar],
+    [discardPreview, failAvatar],
   );
 
-  const saveAvatar = useCallback(async () => {
-    const blob = preparedRef.current;
-    if (!blob) return;
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    setAvatarPhase("uploading");
-    setAvatarProgress(0);
-    setAvatarError("");
-    setSaved(false);
-    try {
-      const result = await uploadAvatar(blob, controller.signal, setAvatarProgress);
-      if (controller.signal.aborted) return;
-      setAvatarURL(result.avatar_url);
-      cancelAvatar();
-      onSaved?.({ avatarURL: result.avatar_url });
-    } catch (cause) {
-      if (!controller.signal.aborted) failAvatar(avatarErrorMessage(cause));
-    } finally {
-      if (controllerRef.current === controller) {
-        controllerRef.current = null;
-        setAvatarPhase("idle");
-      }
-    }
-  }, [cancelAvatar, failAvatar, onSaved]);
-
   const removeAvatar = useCallback(async () => {
+    discardPreview();
     setAvatarPhase("removing");
     setAvatarError("");
     setSaved(false);
@@ -211,7 +243,7 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
     } finally {
       setAvatarPhase("idle");
     }
-  }, [failAvatar, onSaved]);
+  }, [discardPreview, failAvatar, onSaved]);
 
   return {
     profile,
@@ -221,10 +253,7 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
     available,
     saving,
     avatarPhase,
-    avatarBusy: avatarPhase !== "idle",
-    avatarCancelable: avatarPhase === "preparing" || avatarPhase === "uploading",
     avatarPreview,
-    avatarProgress,
     avatarError,
     error,
     displayNameError,
@@ -233,7 +262,6 @@ export function useProfile(open: boolean, onSaved?: SavedListener) {
     save,
     reload,
     changeAvatar,
-    saveAvatar,
     removeAvatar,
     cancelAvatar,
   };

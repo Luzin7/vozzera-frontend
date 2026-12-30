@@ -7,8 +7,17 @@ import type { AwayPresence } from "@/lib/vozzera/away";
 import type { CallParticipant } from "@/lib/vozzera/call-participants";
 import type { VoicePresence } from "@/lib/vozzera/chat";
 import { LOCK_GRACE_MS, startIdleDetection, stopIdleDetection } from "@/lib/vozzera/idle-detection";
+import { showLocalNotification } from "@/lib/vozzera/notifications";
 import { useInactivity } from "@/lib/vozzera/use-inactivity";
 import type { VoiceStatus } from "@/lib/vozzera/useVoice";
+
+vi.mock("@/lib/vozzera/notifications", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/vozzera/notifications")>();
+  return {
+    ...actual,
+    showLocalNotification: vi.fn(async () => undefined),
+  };
+});
 
 const T0 = 1_000_000;
 const LOCAL: CallParticipant = { identity: "me", name: "Eu", isLocal: true };
@@ -190,5 +199,64 @@ describe("useInactivity lock grace", () => {
 
     act(() => vi.advanceTimersByTime(1));
     expect(onAway).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses showLocalNotification when hiding the tab and hitting inactivity away", () => {
+    const idle = installIdleDetector();
+    startIdleDetection();
+    vi.stubGlobal("Notification", { permission: "granted" });
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    vi.mocked(showLocalNotification).mockClear();
+
+    const onLeave = vi.fn();
+    const onAway = vi.fn();
+    renderHook(() => {
+      const [status, setStatus] = useState<VoiceStatus>("connected");
+      const awayPresenceRef = useRef<AwayPresence>({});
+      const voicePresenceRef = useRef<VoicePresence>({});
+      return useInactivity({
+        enabled: true,
+        voice: {
+          status,
+          activeRoomId: "r1",
+          participants: [LOCAL, REMOTE],
+          screenShareEnabled: false,
+          watchingIdentities: new Set<string>(),
+          connectedAt: T0,
+          awayInfo: null,
+          getLastLocalSpeechAt: () => 0,
+          goAway: async () => {
+            onAway();
+            setStatus("away");
+          },
+          leaveForInactivity: async () => {
+            onLeave();
+            setStatus("idle");
+          },
+          endAway: () => undefined,
+        },
+        currentUserId: "me",
+        awayPresenceRef,
+        voicePresenceRef,
+        notificationsEnabled: true,
+        miniWindowContainer: null,
+        setAwayIntent: () => undefined,
+        dropAwayIntent: () => undefined,
+        resendAwayIntent: () => undefined,
+      });
+    });
+
+    act(() => idle.report({ screenState: "locked" }));
+    act(() => vi.advanceTimersByTime(LOCK_GRACE_MS));
+
+    expect(showLocalNotification).toHaveBeenCalledWith(
+      "Chamada de voz",
+      expect.objectContaining({
+        tag: "voice:r1",
+        data: { roomId: "r1", url: "/?room=r1" },
+      }),
+    );
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    vi.unstubAllGlobals();
   });
 });

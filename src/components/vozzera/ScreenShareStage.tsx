@@ -61,12 +61,12 @@ function FeaturedVideo({
       className="group relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black"
     >
       <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-contain" />
-      <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-xs text-foreground">
+      <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
         {share.name}
       </span>
 
       {networkWarning && (
-        <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-amber-500/90 px-2 py-0.5 text-xs text-white">
+        <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded bg-brand/90 px-2 py-0.5 text-xs text-brand-ink">
           {networkWarning}
         </span>
       )}
@@ -75,14 +75,14 @@ function FeaturedVideo({
         <button
           type="button"
           onClick={() => setVolumeOpen((open) => !open)}
-          className="flex h-11 w-11 items-center justify-center rounded-md bg-black/60 text-foreground hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-11 w-11 items-center justify-center rounded-control bg-black/60 text-white hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white/80"
           aria-label="Volume da live"
           aria-expanded={volumeOpen}
         >
           {volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
         {volumeOpen && (
-          <div className="absolute bottom-12 right-0 flex w-44 items-center gap-3 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+          <div className="absolute bottom-12 right-0 flex w-44 items-center gap-3 rounded-panel border border-border bg-popover p-3 text-popover-foreground shadow-lg">
             <input
               type="range"
               value={volume}
@@ -109,7 +109,7 @@ function FeaturedVideo({
       <button
         type="button"
         onClick={toggleFullscreen}
-        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-md bg-black/60 text-foreground opacity-100 transition-opacity hover:bg-black/80 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-control bg-black/60 text-white opacity-100 transition-opacity hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white/80 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
         aria-label={isFullscreen ? "Sair da tela cheia" : "Ver em tela cheia"}
       >
         {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -149,7 +149,7 @@ export const LocalScreenPreview = memo(function LocalScreenPreview({
   }
 
   return (
-    <div className="group absolute bottom-3 right-3 z-10 w-40 overflow-hidden rounded-md border border-border bg-black shadow-lg sm:w-56">
+    <div className="group absolute bottom-3 right-3 z-10 w-40 overflow-hidden rounded-panel border border-border bg-black shadow-lg sm:w-56">
       <video
         ref={videoRef}
         autoPlay
@@ -160,7 +160,7 @@ export const LocalScreenPreview = memo(function LocalScreenPreview({
       <Button
         size="icon"
         variant="secondary"
-        className="absolute right-1 top-1 h-7 w-7 bg-black/60 text-foreground hover:bg-black/80"
+        className="absolute right-1 top-1 h-7 w-7 bg-black/60 text-white hover:bg-black/80"
         onClick={() => setHidden(true)}
         aria-label="Ocultar prévia"
       >

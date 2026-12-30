@@ -1,3 +1,4 @@
+import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,10 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  isRestrictOwnAudioSupported,
+  SCREEN_SHARE_ECHO_DIALOG_WARNING,
+} from "@/lib/vozzera/screen-share-audio";
 import type { ScreenShareIntent } from "@/lib/vozzera/voice";
 
 type IntentOption = {
@@ -41,6 +46,11 @@ const INTENT_OPTIONS: IntentOption[] = [
   },
 ];
 
+function readRestrictOwnAudioSupport(): boolean {
+  if (typeof navigator === "undefined") return true;
+  return isRestrictOwnAudioSupported(navigator.mediaDevices);
+}
+
 export function ScreenShareDialog({
   open,
   onOpenChange,
@@ -51,6 +61,7 @@ export function ScreenShareDialog({
   onStart: (intent: ScreenShareIntent) => void;
 }>) {
   const [intent, setIntent] = useState<ScreenShareIntent>("video");
+  const [restrictOwnAudioSupported] = useState(readRestrictOwnAudioSupport);
 
   const start = () => {
     onStart(intent);
@@ -59,7 +70,7 @@ export function ScreenShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-dialog [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
         <DialogHeader>
           <DialogTitle>Compartilhar tela</DialogTitle>
           <DialogDescription>Escolha o que você vai mostrar.</DialogDescription>
@@ -74,7 +85,7 @@ export function ScreenShareDialog({
             <Label
               key={option.value}
               htmlFor={`share-intent-${option.value}`}
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 transition-colors ${
+              className={`flex cursor-pointer items-start gap-3 rounded-nested border px-3 py-3 transition-colors ${
                 intent === option.value
                   ? "border-primary bg-primary/10"
                   : "border-border hover:bg-muted"
@@ -93,8 +104,20 @@ export function ScreenShareDialog({
           ))}
         </RadioGroup>
 
+        {!restrictOwnAudioSupported && (
+          <output className="flex items-start gap-2.5 rounded-nested bg-primary/10 px-3 py-2.5 text-xs leading-relaxed font-normal text-foreground">
+            <AlertTriangle
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span>{SCREEN_SHARE_ECHO_DIALOG_WARNING}</span>
+          </output>
+        )}
+
         <p className="text-xs text-muted-foreground">
-          Dica: prefira uma janela e confirme “compartilhar áudio” no seletor.
+          {restrictOwnAudioSupported
+            ? "Dica: prefira uma janela e confirme “compartilhar áudio” no seletor."
+            : "Se quiser enviar som, confirme “compartilhar áudio” no seletor."}
         </p>
 
         <DialogFooter>

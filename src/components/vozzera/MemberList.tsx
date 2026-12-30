@@ -26,7 +26,7 @@ function MemberRow({ user, profile }: Readonly<RowProps>) {
       username={user.username}
       displayName={profile?.displayName}
       className={cn(
-        "flex h-10 w-full items-center gap-3 rounded-lg px-2 text-left text-[15px] hover:bg-sidebar-accent/60",
+        "flex h-10 w-full items-center gap-3 rounded-panel px-2 text-left text-[15px] hover:bg-sidebar-accent/60",
         !user.online && "opacity-60",
       )}
     >
@@ -34,7 +34,7 @@ function MemberRow({ user, profile }: Readonly<RowProps>) {
         <ProfileAvatar
           username={user.username}
           avatarURL={profile?.avatarURL}
-          className="h-8 w-8 rounded-lg text-xs"
+          className="h-8 w-8 rounded-[calc(var(--radius-panel)-0.5rem)] text-xs"
         />
         <span
           aria-hidden="true"
