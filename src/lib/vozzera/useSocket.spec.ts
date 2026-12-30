@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isUnauthorized, probeCurrentUser, setUnauthorizedHandler } from "@/lib/vozzera/api";
 import { useSocket } from "@/lib/vozzera/useSocket";
 
 const ROOM_ID = "00000000-0000-4000-8000-000000000001";
@@ -16,6 +17,7 @@ class FakeSocket {
   readyState = FakeSocket.CONNECTING;
   sent: string[] = [];
   onopen: (() => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
 
   constructor() {
     FakeSocket.instances.push(this);
@@ -47,6 +49,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setUnauthorizedHandler(null);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   FakeSocket.instances.length = 0;
 });
@@ -86,5 +90,83 @@ describe("useSocket sendVoiceLeave", () => {
 
     expect(() => result.current.sendVoiceLeave(LEAVE)).not.toThrow();
     expect(FakeSocket.instances).toEqual([]);
+  });
+});
+
+describe("useSocket reconnect session check", () => {
+  it("notifies session expiry when probeCurrentUser returns 401", async () => {
+    vi.useFakeTimers();
+    let releaseBody: () => void = () => undefined;
+    const response = new Response("Token inválido", { status: 401 });
+    response.text = () =>
+      new Promise<string>((resolve) => {
+        releaseBody = () => resolve("Token inválido");
+      });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response),
+    );
+    const onSessionExpired = vi.fn();
+    const isSessionAlive = async () => {
+      try {
+        await probeCurrentUser();
+        return true;
+      } catch (err) {
+        return !isUnauthorized(err);
+      }
+    };
+
+    const { rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) =>
+        useSocket({
+          enabled,
+          onEvent: vi.fn(),
+          onSessionExpired,
+          isSessionAlive,
+        }),
+      { initialProps: { enabled: true } },
+    );
+
+    const onUnauthorized = vi.fn(() => rerender({ enabled: false }));
+    setUnauthorizedHandler(onUnauthorized);
+    const socket = FakeSocket.opened();
+    openSocket(socket);
+    act(() => socket.onclose?.({ code: 1006 }));
+
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    releaseBody();
+    await act(async () => Promise.resolve());
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores session check failure after the hook unmounts", async () => {
+    vi.useFakeTimers();
+    let resolveProbe: (alive: boolean) => void = () => undefined;
+    const isSessionAlive = () =>
+      new Promise<boolean>((resolve) => {
+        resolveProbe = resolve;
+      });
+    const onSessionExpired = vi.fn();
+
+    const { unmount } = renderHook(() =>
+      useSocket({
+        enabled: true,
+        onEvent: vi.fn(),
+        onSessionExpired,
+        isSessionAlive,
+      }),
+    );
+
+    const socket = FakeSocket.opened();
+    openSocket(socket);
+    act(() => socket.onclose?.({ code: 1006 }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    unmount();
+    await act(async () => resolveProbe(false));
+
+    expect(onSessionExpired).not.toHaveBeenCalled();
   });
 });

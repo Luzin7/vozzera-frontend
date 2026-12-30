@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CancelledError, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
@@ -132,15 +132,14 @@ const makePendingPage = () => {
   return { promise, land };
 };
 
-const renderChat = () => {
-  const client = new QueryClient();
+const renderChat = (client = new QueryClient()) => {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
   return renderHook(() => useChat(), { wrapper });
 };
 
-const openChat = async () => {
-  const view = renderChat();
+const openChat = async (client = new QueryClient()) => {
+  const view = renderChat(client);
   await waitFor(() => expect(view.result.current.authed).toBe(true));
   return view;
 };
@@ -322,5 +321,59 @@ describe("useChat history race", () => {
         avatarURL: "/api/avatars/carol?v=2",
       }),
     );
+  });
+});
+
+describe("useChat session lifecycle", () => {
+  it("ignores a superseded load that fails with CancelledError", async () => {
+    const client = new QueryClient();
+    let rejectInitial: (error: unknown) => void = () => undefined;
+    vi.mocked(listRooms)
+      .mockImplementationOnce(
+        () =>
+          new Promise<Room[]>((_, reject) => {
+            rejectInitial = reject;
+          }),
+      )
+      .mockResolvedValueOnce([makeRoom()]);
+    const view = renderChat(client);
+
+    await waitFor(() => expect(listRooms).toHaveBeenCalledTimes(1));
+    client.removeQueries({ queryKey: ["rooms"] });
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(view.result.current.authed).toBe(true));
+    await act(async () => rejectInitial(new CancelledError()));
+
+    expect(view.result.current.authed).toBe(true);
+    expect(view.result.current.sessionUnavailable).toBe(false);
+  });
+
+  it("shows session unavailable when an active initial load is cancelled", async () => {
+    vi.mocked(listRooms).mockRejectedValue(new CancelledError());
+    const view = renderChat();
+
+    await waitFor(() => expect(view.result.current.sessionUnavailable).toBe(true));
+    expect(view.result.current.authed).toBeNull();
+  });
+
+  it("keeps authed and shows session unavailable when an active reload fails with AbortError", async () => {
+    const client = new QueryClient();
+    const view = await openChat(client);
+    client.removeQueries({ queryKey: ["rooms"] });
+    vi.mocked(listRooms).mockRejectedValue(new DOMException("Aborted", "AbortError"));
+
+    await act(async () => view.result.current.authenticate("luan"));
+    await waitFor(() => expect(view.result.current.sessionUnavailable).toBe(true));
+
+    expect(view.result.current.authed).toBe(true);
+  });
+
+  it("shows the session expired banner when the socket reports expiry", async () => {
+    const view = await openChat();
+
+    act(() => socket.expire());
+
+    expect(view.result.current.authed).toBe(false);
+    expect(view.result.current.banner).toBe("Sessão encerrada no servidor. Entre novamente.");
   });
 });

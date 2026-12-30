@@ -91,7 +91,7 @@ import { createDraftStore } from "@/lib/vozzera/message-display";
 import { canManageRooms, canModerateMessages, canSeeRoom } from "@/lib/vozzera/permissions";
 import { createOnlineProfileLoader } from "@/lib/vozzera/online-profile-loader";
 import { addUnknownPresenceUsers, resyncPresence } from "@/lib/vozzera/presence-resync";
-import { isSessionRejected } from "@/lib/vozzera/session";
+import { isRequestCancelled, isSessionRejected } from "@/lib/vozzera/session";
 import type {
   AwayEndedReason,
   ChatMessage,
@@ -168,6 +168,7 @@ export function useChat(options?: ChatOptions) {
   const recentRoomIdsRef = useRef<string[]>([]);
   const profileJournalRef = useRef(createProfileJournal());
   const presenceResyncRef = useRef(0);
+  const sessionLoadIdRef = useRef(0);
   const mountedRef = useRef(false);
   const profilesRef = useRef(profiles);
   const drafts = useMemo(() => createDraftStore(), []);
@@ -239,6 +240,7 @@ export function useChat(options?: ChatOptions) {
   }, []);
 
   const endSession = useCallback(() => {
+    sessionLoadIdRef.current += 1;
     cancelPresenceResync();
     setBanner(null);
     clearUsername();
@@ -289,6 +291,9 @@ export function useChat(options?: ChatOptions) {
   }, [endSession]);
 
   const loadSession = useCallback(async () => {
+    sessionLoadIdRef.current += 1;
+    const loadId = sessionLoadIdRef.current;
+
     try {
       const [nextRooms, currentUser, presence] = await Promise.all([
         queryClient.ensureQueryData({
@@ -342,6 +347,12 @@ export function useChat(options?: ChatOptions) {
       setAuthed(true);
       if (!presence) startPresenceResync();
     } catch (err) {
+      if (isRequestCancelled(err)) {
+        if (loadId !== sessionLoadIdRef.current) return;
+        setSessionUnavailable(true);
+        return;
+      }
+
       if (isSessionRejected(err)) {
         setAuthed(false);
         return;

@@ -15,6 +15,7 @@ import {
   register,
   requestPasswordReset,
   resetPassword,
+  setUnauthorizedHandler,
   updateEmail,
   updateRoom,
   wsUrl,
@@ -365,7 +366,10 @@ describe("isDisplayNameTaken", () => {
 });
 
 describe("probeCurrentUser", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
 
   it("checks the session with a timeout", async () => {
     const fetchMock = vi.fn(
@@ -379,6 +383,38 @@ describe("probeCurrentUser", () => {
       expect.stringContaining("/api/me"),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+  });
+
+  it("does not trigger the global unauthorized handler on 401", async () => {
+    const onUnauthorized = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response("Token inválido", { status: 401 }),
+    );
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(probeCurrentUser()).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("notifyUnauthorized");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe("unauthorized handler", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("triggers the global unauthorized handler on 401 by default", async () => {
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Token inválido", { status: 401 })),
+    );
+
+    await expect(api("/api/rooms")).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 });
 

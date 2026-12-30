@@ -49,13 +49,16 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-async function request(path: string, opts: RequestInit): Promise<Response> {
+type RequestOptions = RequestInit & { notifyUnauthorized?: boolean };
+
+async function request(path: string, opts: RequestOptions): Promise<Response> {
+  const { notifyUnauthorized = true, ...fetchOpts } = opts;
   const res = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
-    ...opts,
+    ...fetchOpts,
   });
 
-  if (res.status === 401) {
+  if (res.status === 401 && notifyUnauthorized) {
     onUnauthorized?.();
   }
 
@@ -67,7 +70,7 @@ async function request(path: string, opts: RequestInit): Promise<Response> {
   return res;
 }
 
-export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
   const res = await request(path, opts);
 
   if (res.status === 204) return undefined as T;
@@ -113,7 +116,10 @@ export const getUserProfile = (id: string, signal: AbortSignal) =>
 const SESSION_PROBE_TIMEOUT_MS = 5000;
 
 export const probeCurrentUser = () =>
-  api<CurrentUser>("/api/me", { signal: AbortSignal.timeout(SESSION_PROBE_TIMEOUT_MS) });
+  api<CurrentUser>("/api/me", {
+    signal: AbortSignal.timeout(SESSION_PROBE_TIMEOUT_MS),
+    notifyUnauthorized: false,
+  });
 
 export const updateEmail = (email: string) =>
   api<UpdateEmailResponse>("/api/me", jsonRequest("PATCH", { email }));
